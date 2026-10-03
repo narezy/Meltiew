@@ -187,8 +187,8 @@ func _render() -> void:
 		b2.add_theme_font_size_override("font_size", 14)
 		b2.pressed.connect(func():
 			StudioFiles.open_file(["*.png ; PNG", "*.jpg, *.jpeg ; JPEG"], func(_p, bytes):
-				var im := Image.new()
-				if im.load_png_from_buffer(bytes) != OK and im.load_jpg_from_buffer(bytes) != OK:
+				var im := UI.image_from(bytes)
+				if im == null:
 					UI.toast(L.t("bad_image"), "error")
 					return
 				_upload_cover(kind, _crop(im, kind))))
@@ -357,8 +357,8 @@ func _load_passes(box: VBoxContainer) -> void:
 	var pick := UI.button(L.t("eco_pass_pick_image"), "ghost", 44)
 	pick.pressed.connect(func():
 		StudioFiles.open_file(["*.png ; PNG", "*.jpg, *.jpeg ; JPEG"], func(_path, bytes):
-			var im := Image.new()
-			if im.load_png_from_buffer(bytes) != OK and im.load_jpg_from_buffer(bytes) != OK:
+			var im := UI.image_from(bytes)
+			if im == null:
 				UI.toast(L.t("bad_image"), "error")
 				return
 			image[0] = Marshalls.raw_to_base64(_crop(im, "square").save_png_to_buffer())
@@ -435,8 +435,8 @@ func _load_badges(box: VBoxContainer) -> void:
 	var pick := UI.button(L.t("eco_pass_pick_image"), "ghost", 44)
 	pick.pressed.connect(func():
 		StudioFiles.open_file(["*.png ; PNG", "*.jpg, *.jpeg ; JPEG"], func(_path, bytes):
-			var im := Image.new()
-			if im.load_png_from_buffer(bytes) != OK and im.load_jpg_from_buffer(bytes) != OK:
+			var im := UI.image_from(bytes)
+			if im == null:
 				UI.toast(L.t("bad_image"), "error")
 				return
 			image[0] = Marshalls.raw_to_base64(_crop(im, "square").save_png_to_buffer())

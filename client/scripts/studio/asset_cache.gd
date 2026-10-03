@@ -38,11 +38,8 @@ static func fetch(ref: String, done: Callable) -> void:
 		http.queue_free()
 		var tex: Texture2D = null
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
-			var img := Image.new()
-			var err := img.load_png_from_buffer(body)
-			if err != OK:
-				err = img.load_jpg_from_buffer(body)
-			if err == OK:
+			var img := UI.image_from(body)
+			if img:
 				img.generate_mipmaps()
 				tex = ImageTexture.create_from_image(img)
 		if tex:

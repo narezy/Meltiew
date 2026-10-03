@@ -125,9 +125,8 @@ func _fetch(url: String, done: Callable) -> void:
 	http.queue_free()
 	if res[1] != 200 or not is_instance_valid(self):
 		return
-	var img := Image.new()
-	var buf: PackedByteArray = res[3]
-	if img.load_png_from_buffer(buf) != OK and img.load_jpg_from_buffer(buf) != OK and img.load_webp_from_buffer(buf) != OK:
+	var img := UI.image_from(res[3])
+	if img == null:
 		return
 	img.generate_mipmaps()
 	done.call(ImageTexture.create_from_image(img))

@@ -297,6 +297,22 @@ func close_outside(dim: Control, card: Control, on_close: Callable) -> void:
 			on_close.call())
 
 
+## A picture from downloaded bytes, whatever it is (PNG, JPEG or WebP, told by its first
+## bytes, so nothing logs "Not a PNG file"); null when it's none of them.
+static func image_from(bytes: PackedByteArray) -> Image:
+	if bytes.size() < 12:
+		return null
+	var img := Image.new()
+	var err := ERR_FILE_UNRECOGNIZED
+	if bytes[0] == 0x89 and bytes[1] == 0x50:
+		err = img.load_png_from_buffer(bytes)
+	elif bytes[0] == 0xFF and bytes[1] == 0xD8:
+		err = img.load_jpg_from_buffer(bytes)
+	elif bytes.slice(0, 4).get_string_from_ascii() == "RIFF" and bytes.slice(8, 12).get_string_from_ascii() == "WEBP":
+		err = img.load_webp_from_buffer(bytes)
+	return img if err == OK else null
+
+
 func confirm(parent: Node, title: String, text: String, ok_text := "", danger := false) -> bool:
 	if ok_text == "":
 		ok_text = L.t("yes")

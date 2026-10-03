@@ -201,8 +201,8 @@ func _fetch_image(url: String, target: TextureRect) -> void:
 	http.request(url)
 	var res: Array = await http.request_completed
 	http.queue_free()
-	var img := Image.new()
-	if res[1] == 200 and img.load_png_from_buffer(res[3]) == OK and is_instance_valid(target):
+	var img := UI.image_from(res[3]) if res[1] == 200 else null
+	if img and is_instance_valid(target):
 		target.texture = ImageTexture.create_from_image(img)
 
 
@@ -217,8 +217,9 @@ func _fetch_cover() -> void:
 	http.request(url)
 	var res: Array = await http.request_completed
 	http.queue_free()
-	var img := Image.new()
-	if res[1] == 200 and img.load_png_from_buffer(res[3]) == OK and is_instance_valid(_cover):
+	# (covers come as PNG or JPEG)
+	var img := UI.image_from(res[3]) if res[1] == 200 else null
+	if img and is_instance_valid(_cover):
 		var tex := ImageTexture.create_from_image(img)
 		_cover_cache[place_id] = tex
 		_cover.texture = tex
