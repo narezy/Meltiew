@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SCHEMA } from './vm.js';
+import { createVisitRewards } from './visit_rewards.js';
 
 export const MELT_FORMAT = 'melt';
 export const MELT_VERSION = 1;
@@ -74,6 +75,7 @@ function cleanNode(node, depth, counter) {
   const cls = SCHEMA.classes[node.c];
   if (!cls || (RUNTIME_ONLY.has(node.c) && depth > 0)) throw badPlace(`unknown class ${String(node.c).slice(0, 40)}`);
   const out = { c: node.c };
+  if (depth > 0) counter.order.push(out);
   if (node.n !== undefined) out.n = String(node.n).slice(0, 100);
   const props = {};
   const known = {};
@@ -81,12 +83,39 @@ function cleanNode(node, depth, counter) {
   for (const [k, v] of Object.entries(node.p || {})) {
     const p = known[k];
     if (!p) continue;
+    if (p.type === 'Instance' && typeof p.ref_class === 'string') {
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, '$ref') &&
+          Object.keys(v).length === 1 && Number.isSafeInteger(v.$ref) && v.$ref > 0 && v.$ref <= MAX_NODES) {
+        props[k] = { $ref: v.$ref };
+        counter.links.push({ owner: out, key: k, target: v.$ref, base: p.ref_class });
+      }
+      continue;
+    }
     if (typeof v === 'string' && v.length > (p.type === 'source' ? MAX_SOURCE : 4000)) throw badPlace(`${node.c}.${k} is too long`);
     props[k] = v;
   }
   if (Object.keys(props).length) out.p = props;
   if (Array.isArray(node.k) && node.k.length) out.k = node.k.map((ch) => cleanNode(ch, depth + 1, counter));
   return out;
+}
+
+function isSchemaClass(name, base) {
+  for (let c = name; c && Object.hasOwn(SCHEMA.classes, c); c = SCHEMA.classes[c].base) {
+    if (c === base) return true;
+  }
+  return false;
+}
+
+function cleanTree(root) {
+  const counter = { n: 0, order: [], links: [] };
+  const tree = cleanNode(root, 0, counter);
+  for (const { owner, key, target, base } of counter.links) {
+    const node = counter.order[target - 1];
+    if (node && isSchemaClass(node.c, base)) continue;
+    delete owner.p[key];
+    if (Object.keys(owner.p).length === 0) delete owner.p;
+  }
+  return tree;
 }
 
 export function cleanI18n(obj) {
@@ -119,7 +148,7 @@ export function validateMelt(melt) {
       i18n: { name: cleanI18n(meta.i18n?.name), description: cleanI18n(meta.i18n?.description) },
     },
     strings,
-    tree: cleanNode(melt.tree, 0, { n: 0 }),
+    tree: cleanTree(melt.tree),
   };
 }
 
@@ -159,6 +188,7 @@ export function decodeImage(b64, maxBytes, maxSide = 4096) {
 export class PlaceStore {
   constructor(db, dataDir) {
     this.db = db;
+    this.visitRewards = createVisitRewards(db);
     this.dir = path.join(dataDir, 'places');
     this.mediaDir = path.join(dataDir, 'place_media');
     this.assetDir = path.join(dataDir, 'assets');
@@ -237,6 +267,10 @@ export class PlaceStore {
     this.q.touchPlayer.run(placeId, userId, now, now);
     this.q.daily.run(placeId, new Date(now).toISOString().slice(0, 10), 1, 0);
     return first;
+  }
+
+  recordVisitReward(placeId, userId, now = Date.now()) {
+    return this.visitRewards.record(placeId, userId, now);
   }
 
   recordPlaytime(placeId, userId, ms) {

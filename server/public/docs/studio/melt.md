@@ -68,8 +68,9 @@ JSON has no vectors or colors, so those are written as small tagged objects:
 | UDim | `{ "$u": [scale, offset] }` | `UDim.new(scale, offset)` |
 | Enum | `"Neon"` | `Enum.Material.Neon` |
 | Image | `"asset://<id>"` | the same string |
+| Typed object link (e.g. `Beam.Attachment0`) | `{ "$ref": 4 }` | the referenced `Attachment` instance, or `nil` |
 
-Numbers, strings and booleans are plain JSON.
+Numbers, strings and booleans are plain JSON. Object links use the target’s one-based position in a depth-first, parent-before-children walk of the file, skipping the `DataModel` root. Studio keeps these links correct when objects are renamed, moved, or saved again. Missing targets and targets of the wrong class become empty links. Node names and network IDs are not file references. Open places containing `Attachment` or `Beam` in a Studio build that supports those classes; a matching server protects existing linked places from older editors without blocking work on older place files.
 
 Images point to uploads by ID (`asset://…`). The file doesn't contain the images themselves, so on another account they won't load until that account uploads its own and swaps the IDs.
 

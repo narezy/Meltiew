@@ -1,3 +1,6 @@
+AGENTS.md
+CLAUDE.local.md
+.Codex/
 node_modules/
 server/data/
 client/.godot/

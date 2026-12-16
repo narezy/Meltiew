@@ -2,6 +2,8 @@ class_name PlacePage
 extends ScrollContainer
 ## A place's page: cover, author, rating (likes/dislikes), stats, Play, and servers at the bottom.
 
+const Style := preload("res://scripts/ui/world_library_style.gd")
+
 const LOCAL_COVERS := {"playground": "res://assets/playground_cover.png"}
 const LOCAL_SQUARES := {"playground": "res://assets/playground_square.png"}
 
@@ -10,14 +12,22 @@ static var _cover_cache := {}
 var place_id := "playground"
 var _place: Dictionary = {}
 var _root: VBoxContainer
-var _vote_box: HBoxContainer
+var _vote_box: HFlowContainer
 var _servers_box: VBoxContainer
 var _comments_box: VBoxContainer
 var _comments: Array = []
 var _comments_more := false
 var _stats_box: HFlowContainer
 var _cover: RoundedImage
+var _artwork: PanelContainer
 var _timer: Timer
+var _hero: BoxContainer
+var _save_button: Button
+var _detail_loading := false
+var _save_busy := false
+var _vote_busy := false
+var _save_epoch := 0
+var _vote_epoch := 0
 
 
 static func cover_for(p: Dictionary) -> Texture2D:
@@ -48,6 +58,8 @@ func _ready() -> void:
 	_timer.autostart = true
 	_timer.timeout.connect(_load)
 	add_child(_timer)
+	resized.connect(_fit_hero)
+	get_v_scroll_bar().visibility_changed.connect(_fit_hero)
 	_load()
 
 
@@ -60,124 +72,153 @@ func refresh() -> void:
 
 
 func _load() -> void:
+	if _detail_loading:
+		return
+	_detail_loading = true
+	var save_epoch := _save_epoch
+	var vote_epoch := _vote_epoch
 	var r := await Api.request("GET", "/api/places/" + place_id.uri_encode())
-	if not is_inside_tree():
+	_detail_loading = false
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if not r.ok:
 		if _place.is_empty():
-			for c in _root.get_children():
-				c.queue_free()
+			Style.clear(_root)
 			_root.add_child(Loading.error_block(r.message, func():
-				for c in _root.get_children():
-					c.queue_free()
+				Style.clear(_root)
 				_root.add_child(Loading.block(L.t("loading")))
 				_load()))
-		else:
-			UI.toast(r.message, "error")
 		return
 	var first := _place.is_empty()
-	_place = r.data.place
+	var incoming: Dictionary = r.data.place
+	if not first and (save_epoch != _save_epoch or _save_busy):
+		incoming["saved"] = bool(_place.get("saved", false))
+	if not first and (vote_epoch != _vote_epoch or _vote_busy):
+		for key in ["likes", "dislikes", "my_vote"]:
+			incoming[key] = _place.get(key, 0)
+	var stats_changed := first or ["playing", "visits", "likes", "dislikes"].any(func(key): return _place.get(key) != incoming.get(key))
+	var votes_changed := first or ["likes", "dislikes", "my_vote"].any(func(key): return _place.get(key) != incoming.get(key))
+	_place = incoming
 	if first:
 		_build()
-	_render_stats()
-	_render_votes()
-	_render_servers(r.data.servers)
+	_sync_save()
+	if stats_changed:
+		_render_stats()
+	if votes_changed:
+		_render_votes()
+	_render_servers(r.data.get("servers", []))
 
 
 func _build() -> void:
-	for c in _root.get_children():
-		c.queue_free()
-	var back := UI.button("", "flat", 44)
-	back.text = "   " + L.t("back")
-	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	Style.clear(_root)
+	var back := Style.button("‹  " + L.t("back"), "rail", 40)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var bi := Icon.make("back", 20, UI.MUTED)
-	bi.position = Vector2(12, 12)
-	back.add_child(bi)
-	back.pressed.connect(func(): _menu().open_page("home"))
+	back.pressed.connect(func(): _menu().go_back())
 	_root.add_child(back)
 
-	var top := UI.hbox(26)
-	_root.add_child(top)
-	_cover = RoundedImage.new(cover_for(_place), 22)
-	_cover.custom_minimum_size = Vector2(320, 180) if UI.is_compact() else Vector2(440, 248)
-	_cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	top.add_child(_cover)
+	_hero = BoxContainer.new()
+	_hero.vertical = true
+	_hero.add_theme_constant_override("separation", 22)
+	_root.add_child(_hero)
+	_artwork = Style.artwork(10)
+	_artwork.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_hero.add_child(_artwork)
+	_cover = RoundedImage.new(cover_for(_place), 13)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_artwork.add_child(_cover)
 	if _cover.texture == null:
-		_fetch_cover()
+		var cover_ref: WeakRef = weakref(_cover)
+		var id := place_id
+		AssetCache.fetch(str(_place.get("cover", "")), func(tex: Texture2D):
+			var target: RoundedImage = cover_ref.get_ref()
+			if tex != null and target:
+				_cover_cache[id] = tex
+				target.texture = tex)
 
-	var info := UI.vbox(12)
+	var info := UI.vbox(10)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(info)
-	# Square icon (1:1) next to the title when the place has one.
-	var title_row := UI.hbox(14)
+	_hero.add_child(info)
+	var title_row := UI.hbox(10)
 	var sq_path: String = LOCAL_SQUARES.get(place_id, "")
-	if sq_path != "" or str(_place.get("cover_square", "")) != "":
-		var sq := RoundedImage.new(load(sq_path) if sq_path != "" else null, 18)
-		sq.custom_minimum_size = Vector2(84, 84)
+	var sq_ref := str(_place.get("cover_square", ""))
+	if sq_path != "" or sq_ref != "":
+		var sq := RoundedImage.new(load(sq_path) if sq_path != "" else null, 12)
+		sq.custom_minimum_size = Vector2(58, 58)
+		sq.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		title_row.add_child(sq)
 		if sq.texture == null:
-			_fetch_image(str(_place.cover_square), sq)
-	var title := UI.label(L.field(_place, "name"), 36, UI.TEXT, "black")
+			var thumbnail: WeakRef = weakref(sq)
+			AssetCache.fetch(sq_ref, func(tex: Texture2D):
+				var target: RoundedImage = thumbnail.get_ref()
+				if tex != null and target:
+					target.texture = tex)
+	var title := UI.label(L.field(_place, "name"), 31, Style.TEXT, "black")
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
 	info.add_child(title_row)
+
 	var author: Dictionary = _place.get("author", {})
-	var by := UI.hbox(10)
-	by.add_child(UI.label(L.t("by"), 17, UI.MUTED))
+	var by := UI.hbox(7)
+	by.add_child(UI.label(L.t("by"), 15, Style.MUTED))
 	if int(author.get("id", 0)) > 0:
-		by.add_child(UI.avatar_badge(author, 34))
-	by.add_child(UI.name_row(author, 18))
+		by.add_child(UI.avatar_badge(author, 28))
+	var author_name := UI.label(str(author.get("display_name", "")), 16, Style.TEXT, "bold")
+	author_name.clip_text = true
+	author_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	author_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	by.add_child(author_name)
 	info.add_child(by)
 	if int(author.get("id", 0)) > 0:
-		UI.on_tap(by, func(): _menu().show_profile(str(author.username)))
-	_stats_box = HFlowContainer.new()
-	_stats_box.add_theme_constant_override("h_separation", 10)
-	_stats_box.add_theme_constant_override("v_separation", 8)
+		Style.tap(by, func(): _menu().show_profile(str(author.get("username", ""))), author_name.text)
+
+	_stats_box = _flow(14)
 	info.add_child(_stats_box)
-	_vote_box = UI.hbox(10)
-	info.add_child(_vote_box)
-	var play := UI.button("    " + L.t("play"), "primary", 64)
-	play.add_theme_font_size_override("font_size", 24)
-	var pic := Icon.make("play", 22, UI.INK)
-	pic.position = Vector2(30, 21)
-	play.add_child(pic)
+	var actions := _flow(9)
+	var play := Style.button("▶  " + L.t("play"), "primary", 52)
+	play.custom_minimum_size.x = 112
+	play.add_theme_font_size_override("font_size", 19)
 	play.pressed.connect(func():
-		# The loading screen shows the name and author right away.
 		Session.set_meta("pending_place", _place)
 		_menu().play("auto", place_id))
-	info.add_child(play)
-	var hint := UI.label(L.t("play_hint"), 14, UI.MUTED)
+	actions.add_child(play)
+	_save_button = Style.button("", "surface", 52)
+	_save_button.pressed.connect(_toggle_saved)
+	actions.add_child(_save_button)
+	info.add_child(actions)
+	var hint := UI.label(L.t("play_hint"), 14, Style.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(hint)
+	_vote_box = _flow(7)
+	info.add_child(_vote_box)
 	if str(_place.get("kind", "")) == "studio" and int(author.get("id", 0)) != int(Session.user.get("id", -1)):
-		var rep := UI.button(L.t("report_place_title"), "flat", 36)
+		var rep := Style.button(L.t("report_place_title"), "rail", 36)
 		rep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		rep.add_theme_color_override("font_color", UI.DANGER)
-		rep.add_theme_font_size_override("font_size", 15)
+		rep.add_theme_color_override("font_color", Style.DANGER)
 		rep.pressed.connect(func(): UI.report(self, author, {"place_id": place_id}))
 		info.add_child(rep)
 
-	var about := UI.card(20, UI.CARD, 22)
-	var av := UI.vbox(8)
+	var about := Style.card(16)
+	var av := UI.vbox(7)
 	about.add_child(av)
-	av.add_child(UI.label(L.t("about_place"), 22, UI.TEXT, "black"))
-	var desc := UI.label(L.field(_place, "description"), 18, UI.TEXT)
+	av.add_child(UI.label(L.t("about_place"), 22, Style.TEXT, "black"))
+	var desc := UI.label(L.field(_place, "description"), 17, Style.TEXT)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	av.add_child(desc)
 	var created := Time.get_date_dict_from_unix_time(int(float(_place.get("created_at", 0)) / 1000.0))
-	av.add_child(UI.label(L.t("created_on", ["%02d.%02d.%d" % [created.day, created.month, created.year]]), 15, UI.MUTED))
+	av.add_child(UI.label(L.t("created_on", ["%02d.%02d.%d" % [created.day, created.month, created.year]]), 14, Style.MUTED))
 	_root.add_child(about)
 
-	var sh := UI.hbox(12)
-	sh.add_child(UI.label(L.t("servers_title"), 24, UI.TEXT, "black"))
+	var sh := _flow(10)
+	var server_title := UI.label(L.t("servers_title"), 23, Style.TEXT, "black")
+	server_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sh.add_child(server_title)
 	sh.add_child(UI.spacer())
-	var create := UI.button(L.t("new_server"), "ghost", 48)
+	var create := Style.button(L.t("new_server"), "surface", 42)
 	create.pressed.connect(func(): _menu().play("new", place_id))
 	sh.add_child(create)
 	_root.add_child(sh)
-	_servers_box = UI.vbox(10)
+	_servers_box = UI.vbox(8)
 	_root.add_child(_servers_box)
 	if str(_place.get("kind", "")) == "studio":
 		var passes := UI.vbox(10)
@@ -189,77 +230,86 @@ func _build() -> void:
 	_comments_box = UI.vbox(10)
 	_root.add_child(_comments_box)
 	_load_comments()
+	_fit_hero.call_deferred()
 
 
-func _fetch_image(url: String, target: TextureRect) -> void:
-	if url == "":
+static func _flow(gap: int) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", gap)
+	flow.add_theme_constant_override("v_separation", gap)
+	return flow
+
+
+func _fit_hero() -> void:
+	if not is_instance_valid(_hero):
 		return
-	if url.begins_with("/"):
-		url = Api.BASE_URL + url
-	var http := HTTPRequest.new()
-	add_child(http)
-	http.request(url)
-	var res: Array = await http.request_completed
-	http.queue_free()
-	var img := UI.image_from(res[3]) if res[1] == 200 else null
-	if img and is_instance_valid(target):
-		target.texture = ImageTexture.create_from_image(img)
+	var scrollbar := get_v_scroll_bar()
+	var width := size.x - (scrollbar.size.x if scrollbar.visible else 0.0) - 2.0
+	_hero.vertical = width < 720.0
+	var art_width := maxf(width, 120.0) if _hero.vertical else clampf(width * 0.48, 320.0, 530.0)
+	_artwork.custom_minimum_size = Vector2(0.0 if _hero.vertical else art_width, roundf(art_width * 9.0 / 16.0))
 
 
-func _fetch_cover() -> void:
-	var url := str(_place.get("cover", ""))
-	if url == "":
+func _sync_save() -> void:
+	if not is_instance_valid(_save_button):
 		return
-	if url.begins_with("/"):
-		url = Api.BASE_URL + url
-	var http := HTTPRequest.new()
-	add_child(http)
-	http.request(url)
-	var res: Array = await http.request_completed
-	http.queue_free()
-	# (covers come as PNG or JPEG)
-	var img := UI.image_from(res[3]) if res[1] == 200 else null
-	if img and is_instance_valid(_cover):
-		var tex := ImageTexture.create_from_image(img)
-		_cover_cache[place_id] = tex
-		_cover.texture = tex
+	var saved := bool(_place.get("saved", false))
+	var action := L.t("place_unsave_action" if saved else "place_save_action")
+	_save_button.text = L.t("saving") if _save_busy else ("✓  " if saved else "+  ") + action
+	_save_button.tooltip_text = action
+	_save_button.accessibility_name = action
+	_save_button.disabled = _save_busy
 
 
-func _chip(icon: String, text: String, color := UI.TEXT) -> Control:
-	var c := UI.card(0, UI.CARD_2, 14)
-	var sb := c.get_theme_stylebox("panel") as StyleBoxFlat
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 7
-	sb.content_margin_bottom = 7
-	var h := UI.hbox(8)
-	h.add_child(Icon.make(icon, 18, color))
-	h.add_child(UI.label(text, 16, color, "bold"))
-	c.add_child(h)
-	return c
+func _toggle_saved() -> void:
+	if _save_busy or _place.is_empty():
+		return
+	var was_saved := bool(_place.get("saved", false))
+	var restore_focus := _save_button.has_focus()
+	_save_busy = true
+	_save_epoch += 1
+	_sync_save()
+	var path := "/api/places/%s/saved" % place_id.uri_encode()
+	var r := await Api.request("DELETE" if was_saved else "PUT", path)
+	_save_busy = false
+	_save_epoch += 1
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	if r.ok:
+		_place["saved"] = bool(r.data.get("saved", not was_saved))
+	else:
+		UI.toast(r.message, "error")
+	_sync_save()
+	if restore_focus and get_viewport().gui_get_focus_owner() == null:
+		_save_button.grab_focus()
+
+
+func _chip(icon: String, text: String) -> Control:
+	var detail := UI.hbox(5)
+	detail.add_child(Icon.make(icon, 16, Style.MUTED))
+	detail.add_child(UI.label(text, 15, Style.MUTED, "bold"))
+	return detail
 
 
 func _render_stats() -> void:
-	for c in _stats_box.get_children():
-		c.queue_free()
-	_stats_box.add_child(_chip("users", L.t("n_playing", [int(_place.playing)]), UI.ONLINE))
+	Style.clear(_stats_box)
+	_stats_box.add_child(_chip("users", L.t("n_playing", [int(_place.playing)])))
 	_stats_box.add_child(_chip("eye", L.t("n_visits", [int(_place.visits)])))
-	_stats_box.add_child(_chip("heart", L.t("rating", [rating_text(_place)]), UI.PINK))
+	_stats_box.add_child(_chip("heart", L.t("rating", [rating_text(_place)])))
 
 
 func _render_votes() -> void:
-	for c in _vote_box.get_children():
-		c.queue_free()
+	Style.clear(_vote_box)
 	var mine := int(_place.get("my_vote", 0))
 	for spec in [[1, "like", int(_place.likes)], [-1, "dislike", int(_place.dislikes)]]:
 		var on: bool = mine == spec[0]
-		var b := UI.button("      " + str(spec[2]), "flat", 50)
-		b.theme_type_variation = "ChipButton"
+		var b := Style.button("    " + str(spec[2]), "surface", 40)
+		b.tooltip_text = L.t(spec[1])
 		b.toggle_mode = true
 		b.button_pressed = on
-		b.custom_minimum_size.x = 110
-		var ic := Icon.make(spec[1], 22, UI.INK if on else UI.TEXT)
-		ic.position = Vector2(18, 14)
+		b.custom_minimum_size.x = 72
+		var ic := Icon.make(spec[1], 16, Style.ACCENT if on else Style.MUTED)
+		ic.position = Vector2(11, 12)
 		b.add_child(ic)
 		var value: int = 0 if on else spec[0]
 		b.pressed.connect(func(): _vote(value))
@@ -271,13 +321,13 @@ func _render_votes() -> void:
 	bar.show_percentage = false
 	bar.max_value = 1.0
 	bar.value = likes / total if total > 0 else 0.0
-	bar.custom_minimum_size = Vector2(140, 8)
+	bar.custom_minimum_size = Vector2(84, 7)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = UI.DANGER if total > 0 else UI.CARD_2
+	bg.bg_color = Style.LINE
 	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = UI.ONLINE
+	fill.bg_color = Style.MUTED
 	fill.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fill)
@@ -285,24 +335,33 @@ func _render_votes() -> void:
 
 
 func _vote(value: int) -> void:
+	if _vote_busy:
+		return
+	_vote_busy = true
+	_vote_epoch += 1
 	var r := await Api.request("POST", "/api/places/%s/vote" % place_id.uri_encode(), {"value": value})
-	if not is_inside_tree():
+	_vote_busy = false
+	_vote_epoch += 1
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if r.ok:
-		_place = r.data.place
+		for key in ["likes", "dislikes", "my_vote"]:
+			_place[key] = r.data.place.get(key, 0)
 		Sfx.play("pop")
-		_render_votes()
 		_render_stats()
 	else:
 		UI.toast(r.message, "error")
+	_render_votes()
 
 
 func _render_servers(servers: Array) -> void:
-	for c in _servers_box.get_children():
-		c.queue_free()
+	if _servers_box.has_meta("servers") and _servers_box.get_meta("servers") == servers:
+		return
+	_servers_box.set_meta("servers", servers.duplicate(true))
+	Style.clear(_servers_box)
 	if servers.is_empty():
-		var e := UI.card(22, Color(UI.CARD, 0.6), 20)
-		var l := UI.label(L.t("no_servers"), 18, UI.MUTED)
+		var e := Style.card(16)
+		var l := UI.label(L.t("no_servers"), 17, Style.MUTED)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.add_child(l)
 		_servers_box.add_child(e)
@@ -312,20 +371,24 @@ func _render_servers(servers: Array) -> void:
 
 
 func _server_row(s: Dictionary) -> Control:
-	var c := UI.card(16, UI.CARD, 20)
-	var row := UI.hbox(16)
+	var c := Style.card(12)
+	var row := UI.hbox(10)
 	c.add_child(row)
 	var col := UI.vbox(4)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(UI.label(L.field(s, "name"), 20, UI.TEXT, "bold"))
+	var name_label := UI.label(L.field(s, "name"), 18, Style.TEXT, "bold")
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(name_label)
 	var friends: Array = s.get("friends", [])
 	var sub := L.t("friends_here", [", ".join(friends)]) if friends.size() > 0 else L.t("server_id", [s.id])
-	col.add_child(UI.label(sub, 16, UI.MINT if friends.size() > 0 else UI.MUTED))
+	var sub_label := UI.label(sub, 14, Style.TEXT if friends.size() > 0 else Style.MUTED)
+	sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(sub_label)
 	row.add_child(col)
 	var players := int(s.players)
 	var max_p := int(s.max_players)
 	var meter := UI.vbox(6)
-	meter.custom_minimum_size.x = 160
+	meter.custom_minimum_size.x = 64
 	meter.alignment = BoxContainer.ALIGNMENT_CENTER
 	var ml := UI.label("%d / %d" % [players, max_p], 17, UI.TEXT, "bold")
 	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -336,18 +399,18 @@ func _server_row(s: Dictionary) -> Control:
 	bar.value = players
 	bar.custom_minimum_size.y = 10
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = UI.BG_2
+	bg.bg_color = Style.INK
 	bg.set_corner_radius_all(5)
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = UI.DANGER if players >= max_p else UI.ACCENT
+	fill.bg_color = Style.DANGER if players >= max_p else Style.MUTED
 	fill.set_corner_radius_all(5)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fill)
 	meter.add_child(bar)
 	row.add_child(meter)
 	var full := players >= max_p
-	var join := UI.button(L.t("full") if full else L.t("join"), "ghost" if full else "mint", 52)
-	join.custom_minimum_size.x = 130
+	var join := Style.button(L.t("full") if full else L.t("join"), "surface" if full else "primary", 42)
+	join.custom_minimum_size.x = 76
 	join.disabled = full
 	join.pressed.connect(func(): _menu().play(str(s.id), place_id))
 	row.add_child(join)
@@ -413,7 +476,7 @@ func _render_comments(enabled: bool, can_post: bool) -> void:
 
 
 func _comment_row(c: Dictionary, enabled: bool, can_post: bool) -> Control:
-	var card := UI.card(16, UI.CARD, 16)
+	var card := Style.card(16)
 	var row := UI.hbox(12)
 	card.add_child(row)
 	var author: Dictionary = c.author
@@ -450,7 +513,7 @@ func _comment_row(c: Dictionary, enabled: bool, can_post: bool) -> Control:
 	if int(author.get("id", 0)) != int(Session.user.get("id", -1)):
 		var rep := UI.button(L.t("report"), "flat", 28)
 		rep.add_theme_font_size_override("font_size", 13)
-		rep.add_theme_color_override("font_color", UI.DANGER)
+		rep.add_theme_color_override("font_color", Style.DANGER)
 		rep.pressed.connect(func(): UI.report(self, author, {"comment_id": int(c.id)}))
 		actions.add_child(rep)
 	row.add_child(actions)
@@ -479,7 +542,7 @@ func _load_passes(box: VBoxContainer) -> void:
 	flow.add_theme_constant_override("v_separation", 12)
 	box.add_child(flow)
 	for p in r.data.passes:
-		var card := UI.card(12, UI.CARD, 18)
+		var card := Style.card(12)
 		card.custom_minimum_size.x = 190
 		var v := UI.vbox(8)
 		card.add_child(v)
@@ -489,17 +552,19 @@ func _load_passes(box: VBoxContainer) -> void:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		v.add_child(pic)
 		if str(p.get("image", "")) != "":
+			var image_ref: WeakRef = weakref(pic)
 			AssetCache.fetch(str(p.image), func(t: Texture2D):
-				if is_instance_valid(pic) and t:
-					pic.texture = t)
+				var target: TextureRect = image_ref.get_ref()
+				if target and t:
+					target.texture = t)
 		var name := UI.label(str(p.name), 17, UI.TEXT, "bold")
 		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name.custom_minimum_size.x = 166
 		v.add_child(name)
 		if p.get("owned", false):
-			v.add_child(UI.label(L.t("eco_owned"), 15, UI.MINT, "bold"))
+			v.add_child(UI.label(L.t("eco_owned"), 15, Style.MUTED, "bold"))
 		else:
-			var b := UI.button(L.t("eco_buy_pass", [int(p.price)]), "primary", 44)
+			var b := Style.button(L.t("eco_buy_pass", [int(p.price)]), "surface", 44)
 			b.add_theme_font_size_override("font_size", 15)
 			var pid := int(p.id)
 			b.pressed.connect(func():

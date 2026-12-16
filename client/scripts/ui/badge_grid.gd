@@ -4,6 +4,8 @@ extends RefCounted
 ## you don't have yet are dimmed.
 
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+
 static func make(badges: Array, show_place: bool) -> HFlowContainer:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 12)
@@ -14,7 +16,8 @@ static func make(badges: Array, show_place: bool) -> HFlowContainer:
 
 
 static func tile(b: Dictionary, show_place: bool) -> Control:
-	var card := UI.card(10, UI.CARD, 18)
+	var card := Chrome.card(8, Chrome.RAIL)
+	card.theme = Chrome.theme()
 	card.custom_minimum_size.x = 150
 	card.tooltip_text = str(b.get("description", ""))
 	var v := UI.vbox(6)

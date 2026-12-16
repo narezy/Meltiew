@@ -63,9 +63,9 @@ end
 part:Destroy()
 ```
 
-Find things with `FindFirstChild(name)`, `WaitForChild(name, timeout?)`, `FindFirstChildOfClass`, `FindFirstAncestor` and `GetDescendants()`. `SetAttribute(name, value)` / `GetAttribute(name)` keep your own values on any object.
+Find an immediate child with `FindFirstChild(name)` or search nested objects with `FindFirstChild(name, true)`, as in the [Roblox Instance reference](https://create.roblox.com/docs/reference/engine/classes/Instance#FindFirstChild). Use `WaitForChild(name, timeout?)` to wait for an immediate child, `FindFirstChildWhichIsA` to match a class including subclasses, or `GetDescendants()` to iterate a whole subtree.
 
-Positions are in studs, rotations are in degrees (`part.Rotation = Vector3.new(0, 45, 0)`). Unanchored parts fall and roll with physics; anchored ones stay put.
+Positions are in studs, rotations are in degrees (`part.Rotation = Vector3.new(0, 45, 0)`). Call `model:TranslateBy(Vector3.new(0, 4, 0))` to move its parts, rigs and other 3D geometry together, including nested models, without changing their rotation or spacing. Unanchored parts fall and roll with physics; anchored ones stay put. `model:GetExtentsSize()` gives the world-axis size of the box enclosing its nested BaseParts, using each part's position, size, and rotation. An empty model returns `Vector3.new(0, 0, 0)`. Unlike [Roblox's pivot-aligned method](https://create.roblox.com/docs/reference/engine/classes/Model#GetExtentsSize), Meltiew does not use a model CFrame or WorldPivot.
 
 ## Events
 
@@ -84,6 +84,22 @@ end)
 ```
 
 Common ones: `Touched` / `TouchEnded` on parts, `MouseClick` on a ClickDetector, `PlayerAdded` / `PlayerRemoving` on Players, `Died` / `HealthChanged` on a Humanoid, `Activated` on buttons, `Changed` and `ChildAdded` on everything.
+
+`DescendantAdded` and `DescendantRemoving` pass each object entering or leaving a subtree, including nested objects. Removing fires while the previous parent is still set; don't reparent the objects inside that callback. A move within the same ancestor doesn't count as leaving and reentering it. `AncestryChanged` on a nested object receives the moved object and its new parent when its ancestor is reparented.
+
+## Attributes
+
+`SetAttribute(name, value)` and `GetAttribute(name)` keep creator-defined values on instances. `GetAttributes()` returns a new dictionary. Assign `nil` to delete an entry. Use `AttributeChanged` to receive the name of any changed attribute, or `GetAttributeChangedSignal(name)` for a stable signal that fires with no arguments when that specific value changes. These two signals ignore same-value writes. For compatibility, `Changed` still receives every attribute write.
+
+```lua
+local gate = workspace.Gate
+gate:GetAttributeChangedSignal("Open"):Connect(function()
+	print(gate:GetAttribute("Open"))
+end)
+gate:SetAttribute("Open", true)
+```
+
+Meltiew attributes stay in the current Luau VM: a server write does not replicate to LocalScripts or save into a place file. Use a RemoteEvent or a replicated value object for data that clients should see.
 
 ## Players and characters
 
@@ -632,6 +648,32 @@ end)
 ```
 
 `MarketplaceService:GetGamePassInfo(id)` returns `{ Id, Name, Price }`. Always check ownership on the server: a LocalScript can be changed by its player.
+
+## Meltiew+ bonuses
+
+Read `Player.HasMeltiewPlus` in a **server Script** to decide whether to offer an in-place bonus.
+It is a read-only boolean set by Meltiew on join and updated when the active term starts, expires, or is revoked.
+It exposes no payment records, wallet, price, or contact details. In offline Studio tests it is false.
+
+```lua
+local Players = game:GetService("Players")
+
+local function playerAdded(player)
+	local function refresh()
+		player:SetAttribute("CanUsePlusTrail", player.HasMeltiewPlus)
+	end
+	refresh()
+	player:GetPropertyChangedSignal("HasMeltiewPlus"):Connect(refresh)
+end
+
+Players.PlayerAdded:Connect(playerAdded)
+for _, player in Players:GetPlayers() do
+	playerAdded(player)
+end
+```
+
+Check the property again on the server when a player requests the bonus. The attribute in this example
+is for your server Script; it does not mint currency or by itself configure a visual effect.
 
 ## Badges
 

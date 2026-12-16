@@ -1,5 +1,5 @@
 // Meltiew website: a tiny single-page app on top of the same API the game uses.
-const DL_BASE = 'https://github.com/narezy/Meltiew/raw/refs/heads/download/';
+const DL_BASE = 'https://github.com/narezy/Meltiew/raw/f9b01de33dbc44d19705f23795ecacee63a2158e/';
 const DOWNLOADS = {
   android: DL_BASE + 'meltiew.apk',
   windows: DL_BASE + 'meltiew-windows.zip',
@@ -43,12 +43,37 @@ const PACKAGE = 'cat.narezany.meltiew';
 
 const T = {
   en: {
+    discover: 'Discover', library: 'Saved', recent_places: 'Recent', nav_more: 'More', skip_content: 'Skip to content',
+    landing_eyebrow: 'A playground you can make your own', landing_title: 'Play and build with friends.',
+    landing_pitch: 'Explore worlds built by players, make a Melly that looks like you, and meet your friends in the same game.',
+    landing_browse: 'Explore places', landing_platforms: 'All download options',
+    landing_built_in: 'Built-in world', landing_studio_title: 'Build your own world',
+    landing_studio_text: 'Build a place, script how it plays, and publish it for friends or everyone.',
+    landing_avatar_text: 'Pick your colors, try on clothing and hats, and make your Melly yours.',
+    landing_friends_text: 'See who is around, find the place they are playing, and join in.',
+    discovery_eyebrow: 'Meltiew worlds', discovery_sub: 'Find somewhere new to play, or pick up where you left off.',
+    browse: 'Browse', browse_places: 'Browse places', saved_places: 'Saved places', last_played: 'Played {0}',
+    featured_world: 'Start here', sort_places: 'Sort places', sort_default: 'Recommended', sort_saved: 'Recently saved',
+    sort_recent: 'Recently played', sort_newest: 'Newest', sort_visited: 'Most visited', sort_liked: 'Most liked',
+    active_places: 'Playing now', clear_filters: 'Clear filters', clear_search: 'Clear search', results_count: 'Places: {0}',
+    none_saved: 'Nothing saved yet. Bookmark a place to keep it here.',
+    none_recent: 'No recent places yet. Play a place to see it here.',
+    no_matches: 'No places match these filters.', loading_places: 'Loading places…',
+    loading_view: 'Loading…', no_ratings: 'Not rated yet',
+    places_error: 'Couldn’t load places.', people_error: 'Couldn’t search for players.', friends_error: 'Couldn’t load friends.',
+    retry: 'Try again', bookmark_place: 'Bookmark {0}', save_place: 'Save place', remove_bookmark: 'Remove from saved',
+    saved_place_ok: 'Place saved.', removed_place_ok: 'Removed from Saved.', save_place_error: 'Couldn’t update saved places.',
+    place_load_error: 'Couldn’t open this page.', place_live: 'Live servers', place_official: 'Meltiew original',
+    place_community: 'Player-made place', server_count: 'Servers: {0}', like_place: 'Like', dislike_place: 'Dislike',
+    comments_error: 'Couldn’t load comments.',
+    copy_link: 'Copy link', copy_link_error: 'Couldn’t copy the link.',
+    preview_queued: 'Local play request queued', preview_queued_text: 'This preview won’t open your installed Meltiew app.',
     communities: 'Communities', cm_sub: 'Teams, clubs and studios: chat, roles and places made together', cm_search: 'Search communities',
     cm_mine: 'Yours', cm_popular: 'Popular', cm_found: 'Found', cm_none: 'Nothing here yet. Make the first one!', cm_members: '{0} members',
     cm_create: 'Create', cm_create_for: 'Create for {0}', cm_name: 'Name', cm_desc: 'What is it about?', cm_price: 'A community costs 10 pieces or 100 orbs. You will be its owner.',
     cm_join: 'Join', cm_leave: 'Leave', cm_leave_q: 'Leave the community?', cm_banned: 'You are banned here', cm_channels: 'Channels', cm_people: 'Members', cm_places: 'Places',
     cm_write: 'Message #{0}', cm_join_to_write: 'Join to write here', cm_cant_write: "Your role can't write in this channel", cm_no_messages: 'No messages yet. Say hi!',
-    cm_no_places: 'No places yet', cm_by: 'by {0}', cm_bank: 'Bank', cm_bank_about: "Gamepass sales in the community's places land here. The owner pays members out.", cm_bank_pay: 'Pay out', cm_bank_history: 'History', cm_bank_empty: 'Nothing yet', cm_bank_sale: 'Gamepass sale', cm_bank_to: 'To {0}', cm_bank_paid: 'Paid out', cm_manage_app: 'Roles, channels and settings are in the app: Communities tab.', cm_created: 'Community created!',
+    cm_no_places: 'No places yet', cm_by: 'by {0}', cm_bank: 'Bank', cm_bank_about: "Gamepass sales and claimed visit rewards from community places land here. Authorized members manage payouts.", cm_bank_pay: 'Pay out', cm_bank_history: 'History', cm_bank_empty: 'Nothing yet', cm_bank_sale: 'Gamepass sale', cm_bank_to: 'To {0}', cm_bank_paid: 'Paid out', cm_manage_app: 'Roles, channels and settings are in the app: Communities tab.', cm_created: 'Community created!',
     role_Owner: 'Owner', role_Admin: 'Admin', role_Builder: 'Builder', role_Member: 'Member', communities_of: 'Communities',
     home: 'Home', friends: 'Friends', download: 'Download', settings: 'Settings',
     sign_in: 'Sign in', sign_up: 'Sign up', sign_out: 'Sign out',
@@ -142,12 +167,37 @@ const T = {
     covers: 'Covers', cover_wide: 'Wide 16:9', cover_square: 'Icon 1:1', stats: 'Stats', bad_image: 'That image did not work',
   },
   ru: {
+    discover: 'Обзор', library: 'Сохранённые', recent_places: 'Недавние', nav_more: 'Ещё', skip_content: 'К содержимому',
+    landing_eyebrow: 'Мир, который можно сделать своим', landing_title: 'Играй и создавай с друзьями.',
+    landing_pitch: 'Исследуй миры других игроков, создай свою Melly и встречайся с друзьями в одной игре.',
+    landing_browse: 'Смотреть плейсы', landing_platforms: 'Все варианты скачивания',
+    landing_built_in: 'Официальный мир', landing_studio_title: 'Построй свой мир',
+    landing_studio_text: 'Построй плейс, напиши скрипты и опубликуй его для друзей или для всех.',
+    landing_avatar_text: 'Выбери цвета, примерь одежду и шапки и создай свою Melly.',
+    landing_friends_text: 'Узнай, кто в сети и где играет, и присоединяйся к друзьям.',
+    discovery_eyebrow: 'Миры Meltiew', discovery_sub: 'Найди новый плейс или продолжи с того места, где остановился.',
+    browse: 'Обзор', browse_places: 'Обзор плейсов', saved_places: 'Сохранённые плейсы', last_played: 'Играли {0}',
+    featured_world: 'Начни здесь', sort_places: 'Сортировка плейсов', sort_default: 'Рекомендуемые', sort_saved: 'Сохранены недавно',
+    sort_recent: 'Играли недавно', sort_newest: 'Сначала новые', sort_visited: 'Больше посещений', sort_liked: 'Больше лайков',
+    active_places: 'Сейчас играют', clear_filters: 'Сбросить фильтры', clear_search: 'Очистить поиск', results_count: 'Плейсов: {0}',
+    none_saved: 'Пока ничего не сохранено. Добавь плейс в закладки, чтобы найти его здесь.',
+    none_recent: 'Недавних плейсов пока нет. Сыграй, чтобы плейс появился здесь.',
+    no_matches: 'Нет плейсов, подходящих под эти фильтры.', loading_places: 'Загружаем плейсы…',
+    loading_view: 'Загрузка…', no_ratings: 'Пока без оценок',
+    places_error: 'Не удалось загрузить плейсы.', people_error: 'Не удалось найти игроков.', friends_error: 'Не удалось загрузить друзей.',
+    retry: 'Попробовать снова', bookmark_place: 'Закладка: {0}', save_place: 'Сохранить плейс', remove_bookmark: 'Убрать из сохранённых',
+    saved_place_ok: 'Плейс сохранён.', removed_place_ok: 'Убрано из сохранённых.', save_place_error: 'Не удалось обновить сохранённые плейсы.',
+    place_load_error: 'Не удалось открыть страницу.', place_live: 'Активные серверы', place_official: 'Официальный мир Meltiew',
+    place_community: 'Плейс игроков', server_count: 'Серверов: {0}', like_place: 'Нравится', dislike_place: 'Не нравится',
+    comments_error: 'Не удалось загрузить комментарии.',
+    copy_link: 'Скопировать ссылку', copy_link_error: 'Не удалось скопировать ссылку.',
+    preview_queued: 'Локальный запуск в очереди', preview_queued_text: 'Предпросмотр не откроет установленное приложение Meltiew.',
     communities: 'Сообщества', cm_sub: 'Команды, клубы и студии: чаты, роли и совместные плейсы', cm_search: 'Поиск сообществ',
     cm_mine: 'Твои', cm_popular: 'Популярные', cm_found: 'Найдено', cm_none: 'Пока пусто. Создай первое!', cm_members: 'Участников: {0}',
     cm_create: 'Создать', cm_create_for: 'Создать за {0}', cm_name: 'Название', cm_desc: 'О чём оно?', cm_price: 'Сообщество стоит 10 кусочков или 100 опыта. Ты станешь его владельцем.',
     cm_join: 'Вступить', cm_leave: 'Выйти', cm_leave_q: 'Выйти из сообщества?', cm_banned: 'Ты тут забанен', cm_channels: 'Каналы', cm_people: 'Участники', cm_places: 'Плейсы',
     cm_write: 'Написать в #{0}', cm_join_to_write: 'Вступи, чтобы писать', cm_cant_write: 'Твоей роли нельзя писать в этот канал', cm_no_messages: 'Сообщений пока нет. Поздоровайся!',
-    cm_no_places: 'Плейсов пока нет', cm_by: 'создатель {0}', cm_bank: 'Банк', cm_bank_about: 'Сюда приходят продажи геймпассов в плейсах сообщества. Владелец выплачивает их участникам.', cm_bank_pay: 'Выплатить', cm_bank_history: 'История', cm_bank_empty: 'Пока пусто', cm_bank_sale: 'Продажа геймпасса', cm_bank_to: 'Игроку {0}', cm_bank_paid: 'Выплачено', cm_manage_app: 'Роли, каналы и настройки: в приложении, вкладка «Сообщества».', cm_created: 'Сообщество создано!',
+    cm_no_places: 'Плейсов пока нет', cm_by: 'создатель {0}', cm_bank: 'Банк', cm_bank_about: 'Сюда поступают Кусочки от продаж геймпассов и полученных наград за посещения плейсов сообщества. Выплатами управляют участники с правом доступа к банку.', cm_bank_pay: 'Выплатить', cm_bank_history: 'История', cm_bank_empty: 'Пока пусто', cm_bank_sale: 'Продажа геймпасса', cm_bank_to: 'Игроку {0}', cm_bank_paid: 'Выплачено', cm_manage_app: 'Роли, каналы и настройки: в приложении, вкладка «Сообщества».', cm_created: 'Сообщество создано!',
     role_Owner: 'Владелец', role_Admin: 'Админ', role_Builder: 'Строитель', role_Member: 'Участник', communities_of: 'Сообщества',
     home: 'Главная', friends: 'Друзья', download: 'Скачать', settings: 'Настройки',
     sign_in: 'Войти', sign_up: 'Регистрация', sign_out: 'Выйти',
@@ -262,7 +312,10 @@ const field = (o, key) => (state.lang === 'ru' && o[key + '_ru']) || o[key] || '
 const badge = (u) => (u && (u.role === 'owner' || u.role === 'admin') ? `<span class="badge ${u.role}">${t(u.role)}</span>` : '');
 const THUMB = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M3 11h4v10H3zM7 11l4-7.5 2 .5.5 5H20l1 2-2 9-1.5 1H7"/></svg>';
 const THUMB_DOWN = THUMB.replace('style="', 'style="transform:scaleY(-1);');
-const nameHtml = (u) => `${esc(u.display_name)}${badge(u)}`;
+const membershipMark = (u) => u?.meltiew_plus === true
+  ? `<span class="membership-mark" role="img" aria-label="${esc(t('plus_badge'))}" title="${esc(t('plus_badge'))}">M+</span>` : '';
+const nickHtml = (u) => `${membershipMark(u)}${esc(u?.display_name)}`;
+const nameHtml = (u) => `${nickHtml(u)}${badge(u)}`;
 const isStaff = () => state.me && (state.me.role === 'owner' || state.me.role === 'admin');
 const ago = (ms) => {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -274,29 +327,35 @@ const ago = (ms) => {
 };
 const bust = (u, cls = '') => `<img class="bust ${cls}" alt="" loading="lazy" src="/api/avatar/${u.id}.png?v=${esc(u.render || '0')}">`;
 
-async function api(method, path, body) {
+async function api(method, path, body, signal) {
+  const token = state.token;
   const res = await fetch(path, {
-    method,
+    method, signal,
     headers: {
       'content-type': 'application/json',
       'x-lang': state.lang,
       'x-client': 'web',
-      ...(state.token ? { authorization: 'Bearer ' + state.token } : {}),
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = {};
   try { data = await res.json(); } catch {}
-  if (res.status === 401 && state.token && path !== '/api/login') {
+  if (res.status === 401 && token && token === state.token && path !== '/api/login') {
     state.token = ''; state.me = null; localStorage.removeItem('token');
   }
-  if (!res.ok) throw new Error(data.message || res.statusText);
+  if (!res.ok) {
+    const error = new Error(data.message || res.statusText || String(res.status));
+    error.status = res.status;
+    throw error;
+  }
   return data;
 }
 
 function toast(text, kind = 'ok') {
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
+  el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   el.textContent = text;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2800);
@@ -316,6 +375,11 @@ async function launch(server = 'auto', game = 'playground') {
     await api('POST', '/api/launch', { server, game });
   } catch (e) {
     return toast(e.message, 'error');
+  }
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    const preview = modal(`<h3>${t('preview_queued')}</h3><p class="muted">${t('preview_queued_text')}</p><button class="btn" data-close>${t('close')}</button>`);
+    $('button', preview)?.focus();
+    return;
   }
   const isAndroid = /android/i.test(navigator.userAgent);
   const fallback = encodeURIComponent(location.origin + '/download');
@@ -341,6 +405,16 @@ function modal(html) {
 // --- chrome -----------------------------------------------------------------
 
 const ICONS = {
+  discover: '<circle cx="12" cy="12" r="8.5"/><path d="m15.3 8.7-2 4.6-4.6 2 2-4.6z"/>',
+  bookmark: '<path d="M6 4.5h12v15l-6-4-6 4z"/>',
+  history: '<path d="M4 13a8 8 0 1 0 2.2-6.1L3 10m0-5v5h5m4-2v4l3 2"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.8"/><path d="m15 15 4.5 4.5"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  more: '<path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="3.1"/>',
+  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+  play: '<path d="m8 5 11 7-11 7z" fill="currentColor"/>',
+  link: '<path d="m9 15 6-6m-5 8-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m0 4a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-2 2"/>',
   home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5.5h-5V21H5a1 1 0 0 1-1-1z"/>',
   friends: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M16.5 14.4c2.2 0 3.7 1.4 4.1 4"/>',
   messages: '<path d="M4.5 5.5h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H10l-4.5 3.5V17h-1a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z"/>',
@@ -353,7 +427,7 @@ const ICONS = {
   shop: '<path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8zM9 8V6.5a3 3 0 0 1 6 0V8"/>',
   communities: '<circle cx="12" cy="7.5" r="3"/><path d="M7 19c.4-3 2.4-4.8 5-4.8s4.6 1.8 5 4.8"/><circle cx="5" cy="10" r="2.2"/><path d="M2 18c.3-2 1.4-3.3 3-3.5"/><circle cx="19" cy="10" r="2.2"/><path d="M22 18c-.3-2-1.4-3.3-3-3.5"/>',
 };
-const icon = (name, size = 22) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+const icon = (name, size = 22) => `<svg class="ic" aria-hidden="true" focusable="false" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 const TELEGRAM = 'https://t.me/meltiew';
 
 // Unread messages and friend requests, shown as badges in the navigation.
@@ -367,8 +441,10 @@ function paintBadges() {
 }
 async function pollCounts() {
   if (!state.me) return;
+  const token = state.token;
   try {
     const n = await api('GET', '/api/notifications');
+    if (token !== state.token) return;
     counts.friends = n.friend_requests;
     counts.messages = n.dm_unread + n.dm_requests;
     counts.social = counts.friends + counts.messages;
@@ -379,34 +455,51 @@ async function pollCounts() {
 setInterval(pollCounts, 15000);
 
 function renderNav(path) {
-  // Friends and chats share one tab; its badge counts requests and unread messages together.
-  const links = [['/', 'home'], ['/shop', 'shop'], ...(state.me ? [['/friends', 'friends'], ['/communities', 'communities'], ['/studio', 'studio']] : []), ['/download', 'download'], ...(state.me ? [['/settings', 'settings']] : []), ...(isStaff() ? [['/admin', 'admin_panel']] : [])];
-  const on = (href) => (href === '/' ? path === '/' || path.startsWith('/place/')
-    : href === '/friends' ? path.startsWith('/friends') || path.startsWith('/messages')
-    : href === '/studio' ? path.startsWith('/studio') || path.startsWith('/docs')
-    : href === '/communities' ? path.startsWith('/communities') || path.startsWith('/c/')
-    : href === '/shop' ? path.startsWith('/shop') || path.startsWith('/wallet') || path.startsWith('/quests') : path.startsWith(href));
-  const count = (key) => (key === 'friends' ? '<b class="count" data-count="social" hidden></b>'
-    : key === 'admin_panel' ? '<b class="count" data-count="support" hidden></b>' : '');
-  $('#nav').innerHTML = `
-    <a class="brand" href="/" data-link><img src="/img/logo.svg" alt=""><span>meltiew</span></a>
-    <div class="nav-links">${links.map(([href, key]) => `<a href="${href}" data-link class="${on(href) ? 'on' : ''}">${t(key)}${count(key)}</a>`).join('')}</div>
+  const account = !!state.me;
+  const desktop = [['/discover', 'discover'], ['/shop', 'shop'], ...(account ? [['/friends', 'friends'], ['/communities', 'communities'], ['/studio', 'studio']] : [['/plus', 'plus_title'], ['/docs/studio', 'studio_docs'], ['/download', 'download']])];
+  const mobile = [['/discover', 'discover'], ['/shop', 'shop'], ...(account ? [['/friends', 'friends'], ['/studio', 'studio']] : [['/download', 'download']])];
+  const extra = [['/download', 'download'], ...(account ? [['/plus', 'plus_title'], ['/settings', 'settings'], ['/docs/studio', 'studio_docs']] : []), ...(isStaff() ? [['/admin', 'admin_panel']] : [])];
+  const phoneExtra = [...desktop.filter(([href]) => !mobile.some(([shown]) => shown === href)), ...extra.filter(([href]) => !mobile.some(([shown]) => shown === href))];
+  const on = (href) => {
+    if (href === '/discover') return (account && path === '/') || path === '/discover' || path.startsWith('/place/');
+    if (href === '/friends') return path.startsWith('/friends') || path.startsWith('/messages');
+    if (href === '/studio') return path === '/studio';
+    if (href === '/docs/studio') return path.startsWith('/docs/studio');
+    if (href === '/communities') return path === '/communities' || path.startsWith('/c/');
+    if (href === '/shop') return path.startsWith('/shop') || path.startsWith('/quests');
+    if (href === '/plus') return path === '/plus' || path === '/wallet';
+    return path === href;
+  };
+  const navLabel = (key) => key === 'studio_docs' ? icon('studio', 18) : icon(key, 18);
+  const count = (key) => key === 'friends' ? '<b class="count" data-count="social" hidden></b>'
+    : key === 'admin_panel' ? '<b class="count" data-count="support" hidden></b>' : '';
+  const link = ([href, key], withIcon = false) => `<a href="${href}" data-link${on(href) ? ' class="on" aria-current="page"' : ''}>
+    ${withIcon ? navLabel(key) : ''}<span>${t(key)}</span>${count(key)}</a>`;
+  const more = (links) => `<details class="nav-more${links.some(([href]) => on(href)) ? ' is-active' : ''}">
+    <summary>${icon('more', 20)}<span>${t('nav_more')}</span></summary>
+    <div class="nav-more-links">${links.map((item) => link(item, true)).join('')}</div>
+  </details>`;
+  const brand = `<a class="brand" href="/" data-link aria-label="Meltiew"><img src="/img/logo.svg" alt="" width="38" height="38"><span>meltiew</span></a>`;
+  $('#nav').innerHTML = `${brand}<div class="nav-links">${desktop.map((item) => link(item)).join('')}${account ? more(extra) : ''}</div>
     <div class="nav-right">
       <select class="lang" id="langsel" aria-label="${t('language')}">${(window.LANGUAGES || [['en', 'English']]).map(([c, n]) => `<option value="${c}" ${state.lang === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       ${walletChip()}
-      ${state.me
-        ? `<a class="me-chip" href="/u/${encodeURIComponent(state.me.username)}" data-link>${bust(state.me)}<span>${nameHtml(state.me)}</span></a>`
+      ${account
+        ? `<a class="me-chip" href="/u/${encodeURIComponent(state.me.username)}" data-link aria-label="${esc(state.me.meltiew_plus === true ? t('plus_badge') + ': ' + state.me.display_name : state.me.display_name)}">${bust(state.me)}<span>${nameHtml(state.me)}</span></a>`
         : `<a class="btn small" href="/login" data-link>${t('sign_in')}</a>`}
     </div>`;
-  $('#nav').querySelectorAll('.me-chip .bust').forEach((b) => { b.style.width = b.style.height = '34px'; });
   $('#langsel').addEventListener('change', (e) => setLang(e.target.value));
-  // Phones get an app-style tab bar at the bottom instead of a row of links.
-  const bar = $('#tabbar');
-  bar.innerHTML = links.filter(([href]) => !(state.me && href === '/download')).map(([href, key]) => `<a href="${href}" data-link class="${on(href) ? 'on' : ''}">${icon(key)}<span>${t(key)}</span>${count(key)}</a>`).join('');
+  $('#tabbar').innerHTML = mobile.map((item) => link(item, true)).join('') + (phoneExtra.length ? more(phoneExtra) : '');
   paintBadges();
-  $('#footer').innerHTML = ['meltiew', `<a href="/terms" data-link>${t('terms')}</a>`, `<a href="/privacy" data-link>${t('privacy_policy')}</a>`,
-    `<a href="/support" data-link>${t('support')}</a>`, `<a href="/download" data-link>${t('download')}</a>`, '<a href="https://t.me/meltiew" target="_blank" rel="noopener">Telegram</a>',
-    '<a href="https://github.com/narezy/Meltiew" target="_blank" rel="noopener">GitHub</a>'].join(' · ');
+  $('#skip-content').textContent = t('skip_content');
+  $('#footer').innerHTML = `<div class="footer-inner">
+    ${brand}
+    <div class="footer-links">
+      <a href="/terms" data-link>${t('terms')}</a><a href="/privacy" data-link>${t('privacy_policy')}</a>
+      <a href="/support" data-link>${t('support')}</a><a href="/download" data-link>${t('download')}</a>
+      <a href="https://t.me/meltiew" target="_blank" rel="noopener">Telegram</a>
+      <a href="https://github.com/narezy/Meltiew" target="_blank" rel="noopener">GitHub</a>
+    </div></div>`;
 }
 
 // Asks once per visit for a date of birth when the account has none. Resolves true once it's set.
@@ -433,45 +526,227 @@ function askBirthdate(force = false, changing = false) {
 
 // Pages register timers here; they are cleared when the route changes.
 let cleanups = [];
-const onLeave = (fn) => cleanups.push(fn);
+let viewRevision = 0;
+const onLeave = (fn, root) => root && !root.isConnected ? fn() : cleanups.push(fn);
+
+let discoverBack = '/discover';
+
+function loginForCurrentPage() {
+  sessionStorage.setItem('after_login', location.pathname + location.search + location.hash);
+  return go('/login', { replace: true });
+}
+
+function bookmarkButton(place, labeled = false) {
+  return `<button type="button" class="${labeled ? 'btn ghost place-save' : 'bookmark-button'}" data-bookmark
+    aria-label="${esc(t('bookmark_place', field(place, 'name')))}" aria-pressed="${!!place.saved}"
+    title="${t(place.saved ? 'remove_bookmark' : 'save_place')}">${icon('bookmark', 20)}${labeled ? `<span>${t(place.saved ? 'saved' : 'save_place')}</span>` : ''}</button>`;
+}
+
+function bindBookmark(button, place, changed) {
+  button.addEventListener('click', async () => {
+    const token = state.token;
+    button.disabled = true;
+    try {
+      const result = await api(place.saved ? 'DELETE' : 'PUT', `/api/places/${encodeURIComponent(place.id)}/saved`);
+      if (state.token !== token) return;
+      place.saved = result.saved === true;
+      if (!button.isConnected) return;
+      button.setAttribute('aria-pressed', String(place.saved));
+      button.title = t(place.saved ? 'remove_bookmark' : 'save_place');
+      const label = $('span', button);
+      if (label) label.textContent = t(place.saved ? 'saved' : 'save_place');
+      changed?.(place);
+      toast(t(place.saved ? 'saved_place_ok' : 'removed_place_ok'));
+    } catch (e) {
+      if (!button.isConnected) return;
+      if (!state.me) return loginForCurrentPage();
+      toast(e.message || t('save_place_error'), 'error');
+    } finally { button.disabled = false; }
+  });
+}
+
+async function discoveryPage(root) {
+  if (!state.me) return loginForCurrentPage();
+  root.dataset.view = 'discover';
+  const qs = new URLSearchParams(location.search);
+  const tabs = { browse: 'browse', saved: 'library', recent: 'recent_places' };
+  const views = { browse: 'browse_places', saved: 'saved_places', recent: 'recent_places' };
+  const view = Object.hasOwn(tabs, qs.get('view')) ? qs.get('view') : 'browse';
+  const isBrowse = view === 'browse';
+  const sorts = { default: isBrowse ? 'sort_default' : view === 'saved' ? 'sort_saved' : 'sort_recent', newest: 'sort_newest', visited: 'sort_visited', liked: 'sort_liked' };
+  const routes = { browse: '/api/places', saved: '/api/me/saved', recent: '/api/me/recent' };
+  const stateUrl = () => {
+    const filters = new URLSearchParams();
+    if (view !== 'browse') filters.set('view', view);
+    if (search.value.trim()) filters.set('q', search.value.trim());
+    if (sort.value !== 'default') filters.set('sort', sort.value);
+    if (active.checked) filters.set('active', '1');
+    return location.pathname + (filters.size ? '?' + filters : '');
+  };
+  root.innerHTML = `<section class="discover-hero">
+      <div><p class="eyebrow">${t('discovery_eyebrow')}</p><h1>${t('discover')}</h1><p>${t('discovery_sub')}</p></div>
+      <a class="discover-feature" href="/place/playground" data-link><img src="/img/cover_square.png" width="72" height="72" alt="">
+        <span><span class="eyebrow">${t('featured_world')}</span><strong>${t('playground')}</strong></span>${icon('arrow', 20)}</a>
+    </section>
+    <section class="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-tools">
+        <nav class="browse-tabs" aria-label="${t('browse_places')}">
+          ${Object.entries(tabs).map(([id, label]) => `<a href="/discover${id === 'browse' ? '' : '?view=' + id}" data-link${view === id ? ' aria-current="page"' : ''}>
+            ${icon(id === 'browse' ? 'discover' : id === 'saved' ? 'bookmark' : 'history', 18)}${t(label)}</a>`).join('')}
+        </nav>
+        <form class="catalog-filters" role="search">
+          <div class="catalog-search">
+            ${icon('search', 20)}<label class="sr-only" for="catalog-query">${t(isBrowse ? 'search_everything' : 'search_places')}</label>
+            <input id="catalog-query" name="q" type="search" maxlength="40" autocomplete="off" placeholder="${t(isBrowse ? 'search_everything' : 'search_places')}">
+            <button type="button" class="search-clear" title="${t('clear_search')}" aria-label="${t('clear_search')}" hidden>${icon('close', 18)}</button>
+          </div>
+          <label class="sr-only" for="catalog-sort">${t('sort_places')}</label>
+          <select id="catalog-sort" name="sort">
+            ${Object.entries(sorts).map(([id, label]) => `<option value="${id}">${t(label)}</option>`).join('')}
+          </select>
+          <label class="catalog-active"><input name="active" type="checkbox">${t('active_places')}</label>
+        </form>
+      </div>
+      <div class="catalog-heading"><h2 id="catalog-title">${t(views[view])}</h2><p class="muted" id="catalog-status" role="status"></p></div>
+      <div id="catalog-results" aria-busy="true"></div>
+      <div id="catalog-people"></div>
+    </section>
+    <section class="discover-friends" id="catalog-friends" aria-label="${t('friends')}"></section>`;
+  const form = $('.catalog-filters', root);
+  const search = form.elements.q;
+  const sort = form.elements.sort;
+  const active = form.elements.active;
+  const clear = $('.search-clear', form);
+  const results = $('#catalog-results', root);
+  const status = $('#catalog-status', root);
+  const people = $('#catalog-people', root);
+  const friendsOut = $('#catalog-friends', root);
+  search.value = (qs.get('q') || '').slice(0, 40);
+  sort.value = Object.hasOwn(sorts, qs.get('sort')) ? qs.get('sort') : 'default';
+  active.checked = qs.get('active') === '1';
+
+  let timer = 0;
+  let controller;
+  let fetched = null;
+  let collection = null;
+  const friendsController = new AbortController();
+  const noAccount = () => !state.me && root.isConnected;
+  const syncState = () => {
+    clear.hidden = !search.value;
+    discoverBack = stateUrl();
+    if (discoverBack !== location.pathname + location.search) history.replaceState(history.state, '', discoverBack);
+  };
+  const clearFilters = () => {
+    search.value = '';
+    active.checked = false;
+    sort.value = 'default';
+    search.focus();
+    load();
+  };
+  const emptyResults = (key, action = '') => `<div class="catalog-message"><p>${t(key)}</p>${action}</div>`;
+  const draw = () => {
+    if (!root.isConnected || !fetched) return;
+    const query = search.value.trim().toLocaleLowerCase();
+    const list = fetched.filter((p) => (!active.checked || p.playing > 0) && (isBrowse || !query ||
+      [field(p, 'name'), field(p, 'description'), p.author?.display_name, p.community?.name].some((s) => String(s || '').toLocaleLowerCase().includes(query))));
+    const compare = {
+      newest: (a, b) => b.created_at - a.created_at,
+      visited: (a, b) => b.visits - a.visits,
+      liked: (a, b) => b.likes - a.likes,
+    }[sort.value];
+    if (compare) list.sort(compare);
+    status.textContent = t('results_count', list.length.toLocaleString(state.lang));
+    results.setAttribute('aria-busy', 'false');
+    if (!list.length) {
+      const filtered = query || active.checked;
+      const key = filtered ? 'no_matches' : view === 'saved' ? 'none_saved' : view === 'recent' ? 'none_recent' : 'no_places';
+      results.innerHTML = emptyResults(key, filtered ? `<button type="button" class="btn small ghost" data-clear>${t('clear_filters')}</button>` : !isBrowse ? `<a class="btn small ghost" href="/discover" data-link>${t('browse_places')}</a>` : '');
+      $('[data-clear]', results)?.addEventListener('click', clearFilters);
+      return;
+    }
+    results.innerHTML = `<div class="places discover-grid">${list.map((p) => `<article class="discover-tile">${placeCard(p)}${bookmarkButton(p)}</article>`).join('')}</div>`;
+    results.querySelectorAll('[data-bookmark]').forEach((button, i) => bindBookmark(button, list[i], (place) => {
+      if (view !== 'saved' || place.saved) return;
+      fetched = fetched.filter((p) => p.id !== place.id);
+      collection = fetched;
+      draw();
+      const targets = results.querySelectorAll('[data-bookmark]');
+      (targets[Math.min(i, targets.length - 1)] || $('a,button', results) || search).focus();
+    }));
+  };
+
+  function prepare() {
+    clearTimeout(timer);
+    controller?.abort();
+    syncState();
+    fetched = null;
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = t('loading_places');
+    people.replaceChildren();
+    results.innerHTML = '<div class="places discover-grid" aria-hidden="true">' +
+      '<div class="card place-card skel-card"><i class="skel"></i><i class="skel"></i><i class="skel"></i></div>'.repeat(3) + '</div>';
+  }
+
+  async function load() {
+    prepare();
+    const current = new AbortController();
+    controller = current;
+    const query = search.value.trim();
+    const path = routes[view] + (isBrowse && query ? '?q=' + encodeURIComponent(query) : '');
+    if (isBrowse && query.length >= 2) {
+      api('GET', '/api/users/search?q=' + encodeURIComponent(query), null, current.signal).then(({ users }) => {
+        if (!root.isConnected || current.signal.aborted) return;
+        people.innerHTML = users.length ? `<h3>${t('users')}</h3><div class="carousel">${users.map((u) =>
+          friendChip(u.relation === 'friends' ? u : { ...u, playing: null })).join('')}</div>` : '';
+      }).catch(() => {
+        if (root.isConnected && !current.signal.aborted) people.textContent = t('people_error');
+      });
+    }
+    try {
+      const places = collection || (await api('GET', path, null, current.signal)).places;
+      if (!root.isConnected || current.signal.aborted) return;
+      if (!isBrowse) collection = places;
+      fetched = places;
+      draw();
+    } catch {
+      if (!root.isConnected || current.signal.aborted) return;
+      if (noAccount()) return loginForCurrentPage();
+      status.textContent = '';
+      results.setAttribute('aria-busy', 'false');
+      results.innerHTML = emptyResults('places_error', `<button type="button" class="btn small ghost">${t('retry')}</button>`);
+      $('button', results).addEventListener('click', load);
+    }
+  }
+
+  const loadFriends = async () => {
+    try {
+      const { friends } = await api('GET', '/api/friends', null, friendsController.signal);
+      if (!root.isConnected) return;
+      friendsOut.innerHTML = `<div class="catalog-heading"><h2>${t('friends')}</h2><a class="subtle-link" href="/friends" data-link>${t('my_friends')} ${icon('arrow', 15)}</a></div>
+        ${friends.length ? `<div class="carousel">${sortFriends(friends).map(friendChip).join('')}</div>` : `<p class="muted">${t('no_friends_short')}</p>`}`;
+    } catch {
+      if (root.isConnected && !friendsController.signal.aborted) friendsOut.textContent = t('friends_error');
+    }
+  };
+  search.addEventListener('input', () => { prepare(); timer = setTimeout(load, 260); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); load(); });
+  clear.addEventListener('click', () => { search.value = ''; search.focus(); load(); });
+  [sort, active].forEach((el) => el.addEventListener('change', () => { syncState(); draw(); }));
+  loadFriends();
+  onLeave(() => {
+    clearTimeout(timer);
+    controller?.abort();
+    friendsController.abort();
+  });
+  await load();
+}
+
 
 // --- pages ------------------------------------------------------------------
 
 const pages = {
-  async '/'(root) {
-    if (!state.me) return landing(root);
-    root.innerHTML = `<h1>${esc(t('hi', state.me.display_name))}</h1><div id="fo"></div>
-      <div class="row section-head"><h2 class="grow">${t('places')}</h2>
-        <input id="pq" class="search" type="search" placeholder="${t('search_everything')}" autocomplete="off"></div>
-      <div id="people"></div>
-      <div class="places" id="places">${'<div class="card place-card skel-card"><i class="skel" style="height:auto;aspect-ratio:16/9"></i><i class="skel" style="width:60%;height:20px"></i><i class="skel" style="width:40%"></i></div>'.repeat(3)}</div>`;
-    $('#fo').innerHTML = `<div class="carousel">${'<span class="chip"><i class="skel" style="width:76px;height:76px;border-radius:50%"></i><i class="skel" style="width:70px"></i></span>'.repeat(5)}</div>`;
-    const loadPlaces = async () => {
-      const q = $('#pq').value.trim();
-      $('#pq').classList.add('busy');
-      const [r, people] = await Promise.all([
-        api('GET', '/api/places' + (q ? '?q=' + encodeURIComponent(q) : '')),
-        q.length >= 2 ? api('GET', '/api/users/search?q=' + encodeURIComponent(q)) : { users: [] },
-      ]);
-      // Strangers open their profile; only friends are joined with one tap.
-      $('#people').innerHTML = people.users.length ? `<div class="muted" style="font-weight:800;margin-bottom:8px">${t('users')}</div>
-        <div class="carousel" style="margin-bottom:18px">${people.users.map((u) => friendChip(u.relation === 'friends' ? u : { ...u, playing: null })).join('')}</div>` : '';
-      $('#pq').classList.remove('busy');
-      $('#places').innerHTML = r.places.length ? r.places.map(placeCard).join('') : `<div class="empty">${t('no_places')}</div>`;
-    };
-    let timer;
-    $('#pq').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(loadPlaces, 300); });
-    const loadFriends = async () => {
-      const { friends } = await api('GET', '/api/friends');
-      if (!$('#fo')) return;
-      $('#fo').innerHTML = friends.length ? `<div class="row section-head"><h2>${t('friends')}</h2>
-        <span class="muted">${esc(t('friends_online_n', friends.filter((f) => f.online).length, friends.length))}</span></div>
-        <div class="carousel">${sortFriends(friends).map(friendChip).join('')}</div>` : '';
-    };
-    await Promise.all([loadPlaces(), loadFriends()]);
-    const iv = setInterval(loadFriends, 15000);
-    onLeave(() => clearInterval(iv));
-  },
+  '/'(root) { return state.me ? discoveryPage(root) : landing(root); },
+  '/discover': discoveryPage,
 
   '/download'(root) {
     root.innerHTML = `<div class="hero"><div>
@@ -597,19 +872,38 @@ const pages = {
 };
 
 function landing(root) {
-  root.innerHTML = `<section class="hero"><div>
-      <h1>${t('hero_title')}</h1><p>${t('hero_text')}</p>
-      ${downloadButtons()}
-      <div class="row" style="margin-top:14px;flex-wrap:wrap"><a class="btn ghost" href="/register" data-link>${t('sign_up')}</a>
-      <a class="btn ghost" href="${TELEGRAM}" target="_blank" rel="noopener">${icon('telegram', 20)}Telegram</a>
-      <span class="muted" style="font-size:15px"><span id="srv">…</span></span></div></div>
-      <img class="cover" src="/img/cover.png" alt="Meltiew playground"></section>
-    <section class="features">
-      <div class="card"><b>${t('f1')}</b><span>${t('f1t')}</span></div>
-      <div class="card"><b>${t('f2')}</b><span>${t('f2t')}</span></div>
-      <div class="card"><b>${t('f3')}</b><span>${t('f3t')}</span></div></section>`;
-  api('GET', '/api/health').then(() => { $('#srv').innerHTML = `<i class="dot on"></i> ${t('server_up')}`; })
-    .catch(() => { $('#srv').textContent = t('server_down'); });
+  root.dataset.view = 'landing';
+  const platform = PLATFORMS.find(([id]) => id === myPlatform()) || PLATFORMS[0];
+  const features = [
+    ['landing_studio_title', 'landing_studio_text', '/docs/studio', 'studio_docs'],
+    ['f1', 'landing_avatar_text', '/shop', 'shop'],
+    ['friends', 'landing_friends_text', '/discover', 'landing_browse'],
+  ];
+  root.innerHTML = `<section class="landing-hero">
+      <div class="landing-copy">
+        <h1>${t('landing_title')}</h1>
+        <p class="landing-lede">${t('landing_pitch')}</p>
+        <div class="hero-actions">
+          <a class="btn big" href="/discover" data-link>${icon('discover', 20)}${t('landing_browse')}</a>
+          <a class="btn big ghost" href="${DOWNLOADS[platform[0]]}">${icon('download', 20)}${esc(t('download_for', platform[1]))}</a>
+        </div>
+        <a class="subtle-link" href="/download" data-link>${t('landing_platforms')} ${icon('arrow', 15)}</a>
+      </div>
+      <figure class="landing-visual">
+        <img src="/img/cover.png" width="800" height="450" alt="" fetchpriority="high">
+        <figcaption><span><strong>${t('playground')}</strong><span class="landing-caption">${t('landing_built_in')}</span></span>
+          <a class="round-link" href="/place/playground" data-link aria-label="${t('playground')}">${icon('arrow')}</a></figcaption>
+      </figure>
+    </section>
+    <section class="landing-tracks" aria-label="${t('landing_browse')}">
+      ${features.map(([title, copy, href, link]) => `<article class="landing-track">
+        <h2>${t(title)}</h2><p>${t(copy)}</p>
+        <a class="subtle-link" href="${href}" data-link>${t(link)} ${icon('arrow', 16)}</a></article>`).join('')}
+    </section>
+    <div class="landing-status" id="srv" role="status"></div>`;
+  const status = $('#srv', root);
+  api('GET', '/api/health').then(() => { status.innerHTML = `<i class="dot on"></i> ${t('server_up')}`; })
+    .catch(() => { status.innerHTML = `<i class="dot"></i> ${t('server_down')}`; });
 }
 
 // Email + code (+ "send code"): signing up, or linking an email in settings.
@@ -662,8 +956,9 @@ function authPage(root, mode) {
     try {
       const r = await api('POST', reg ? '/api/register' : '/api/login', f);
       state.token = r.token; state.me = r.user; localStorage.setItem('token', r.token);
-      go(sessionStorage.getItem('after_login') || '/');
+      const after = sessionStorage.getItem('after_login') || '/';
       sessionStorage.removeItem('after_login');
+      go(after, { replace: true });
     } catch (ex) { err.textContent = ex.message; }
   });
 }
@@ -821,17 +1116,18 @@ function buildAccessory(THREE, def) {
         const r = p.r ?? 0.5;
         const h = p.h ?? r * 2;
         return p.half
-          ? new THREE.SphereGeometry(r, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / r, 1)
-          : new THREE.SphereGeometry(r, 24, 12).scale(1, h / 2 / r, 1);
+          ? new THREE.SphereGeometry(r, p.segments ?? 32, p.rings ?? 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / r, 1)
+          : new THREE.SphereGeometry(r, p.segments ?? 24, p.rings ?? 12).scale(1, h / 2 / r, 1);
       }
-      case 'cylinder': return new THREE.CylinderGeometry(p.top ?? 0.5, p.bottom ?? 0.5, p.h ?? 1, 32);
-      case 'cone': return new THREE.CylinderGeometry(0, p.bottom ?? 0.5, p.h ?? 1, 32);
+      case 'cylinder': return new THREE.CylinderGeometry(p.top ?? 0.5, p.bottom ?? 0.5, p.h ?? 1, p.segments ?? 32);
+      case 'cone': return new THREE.CylinderGeometry(0, p.bottom ?? 0.5, p.h ?? 1, p.segments ?? 32);
       case 'torus': {
         const inner = p.inner ?? 0.4;
         const outer = p.outer ?? 0.5;
-        return new THREE.TorusGeometry((inner + outer) / 2, (outer - inner) / 2, 16, 48).rotateX(Math.PI / 2);
+        return new THREE.TorusGeometry((inner + outer) / 2, (outer - inner) / 2, p.segments ?? 16, p.rings ?? 48).rotateX(Math.PI / 2);
       }
       case 'capsule': return new THREE.CapsuleGeometry(p.r ?? 0.2, Math.max((p.h ?? 0.8) - 2 * (p.r ?? 0.2), 0), 8, 16);
+      case 'loft': return loftGeometry(THREE, p);
       case 'tube': return tubeGeometry(THREE, p.points.map((q) => new THREE.Vector3(...q)), p.r ?? 0.1, p.r_end ?? p.r ?? 0.1);
       case 'extrude': return p.outline?.length > 2 ? extrudeGeometry(THREE, p.outline, p.depth ?? 0.1, p.bevel ?? 0) : null;
       default: return null;
@@ -857,7 +1153,8 @@ function buildAccessory(THREE, def) {
   };
   const root = new THREE.Group();
   place(root, def);
-  (def.parts || []).forEach((p) => add(root, p));
+  const visual = def.render?.revision === 1 && Array.isArray(def.render.parts) && def.render.parts.length ? def.render.parts : (def.parts || []);
+  visual.forEach((p) => add(root, p));
   // Same loops as the app: bob up and down, sway around an axis, spin.
   root.userData.animate = (t) => animated.forEach((o) => {
     const a = o.userData.anim;
@@ -867,6 +1164,57 @@ function buildAccessory(THREE, def) {
     else if (a.type === 'spin') o.rotation.y = a.rot.y + k * Math.PI * 2;
   });
   return root;
+}
+
+function loftGeometry(THREE, p) {
+  const rings = p.rings;
+  if (!Array.isArray(rings) || rings.length < 2 || rings.length > 32) return null;
+  if (rings.some((r, i) => !Array.isArray(r) || r.length < 3 || r.length > 5
+    || r.some(n => !Number.isFinite(n) || Math.abs(n) > 16)
+    || r[1] <= 0.0001 || r[2] <= 0.0001 || (i > 0 && r[0] <= rings[i-1][0] + 0.0001))) return null;
+  const sides = Math.max(8, Math.min(32, Math.trunc(Number(p.segments) || 20)));
+  const positions = [], normals = [], order = [];
+  const point = (r, x, z) => [(r[3] || 0) + r[1] * x, r[0], (r[4] || 0) + r[2] * z];
+  for (let i = 0; i < rings.length; i++) {
+    for (let j = 0; j < sides; j++) {
+      const t = 2 * Math.PI * j / sides;
+      const x = Math.cos(t), z = Math.sin(t);
+      const here = point(rings[i], x, z);
+      const prev = point(rings[Math.max(0, i - 1)], x, z);
+      const next = point(rings[Math.min(rings.length - 1, i + 1)], x, z);
+      const up = new THREE.Vector3(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]);
+      const n = up.cross(new THREE.Vector3(-rings[i][1] * z, 0, rings[i][2] * x)).normalize();
+      positions.push(...here);
+      normals.push(n.x, n.y, n.z);
+    }
+  }
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let j = 0; j < sides; j++) {
+      const k = (j + 1) % sides;
+      const a = i * sides + j, b = i * sides + k, c = (i + 1) * sides + k, d = (i + 1) * sides + j;
+      order.push(a, d, b, b, d, c);
+    }
+  }
+  if (p.caps !== false) {
+    for (const end of [0, rings.length - 1]) {
+      const hub = positions.length / 3;
+      positions.push(rings[end][3] || 0, rings[end][0], rings[end][4] || 0);
+      normals.push(0, end === 0 ? -1 : 1, 0);
+      for (let j = 0; j < sides; j++) {
+        const i = 3 * (end * sides + j);
+        positions.push(positions[i], positions[i + 1], positions[i + 2]);
+        normals.push(0, end === 0 ? -1 : 1, 0);
+        const a = hub + 1 + j, b = hub + 1 + (j + 1) % sides;
+        if (end === 0) order.push(hub, a, b);
+        else order.push(hub, b, a);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(order);
+  return geo;
 }
 
 // A flat outline pushed out along z with a rounded edge; same algorithm as the app's.
@@ -1240,7 +1588,7 @@ function sortFriends(list) {
 // Round avatar with a status ring; tapping a friend who is playing joins their server.
 function friendChip(f) {
   const ring = f.playing ? 'play' : f.online ? 'on' : '';
-  const inner = `<span class="ring ${ring}">${bust(f)}</span><b>${esc(f.display_name)}</b>`;
+  const inner = `<span class="ring ${ring}">${bust(f)}</span><b>${nickHtml(f)}</b>`;
   return f.playing
     ? `<button class="chip" data-play="${esc(f.playing.server_id)}" data-game="${esc(f.playing.game)}">${inner}<small>${t('join')}</small></button>`
     : `<a class="chip" href="/u/${encodeURIComponent(f.username)}" data-link>${inner}</a>`;
@@ -1297,7 +1645,7 @@ async function communityPage(root, id) {
   let channel = c.channels[0]?.id;
   let last = 0;
   root.innerHTML = `<div class="card row cm-head" style="flex-wrap:wrap">${emblem(c, 72)}<div class="grow"><h1 style="margin:0">${esc(c.name)}</h1>
-      <span class="muted">${esc(t('cm_members', c.members))}${c.owner ? ' · ' + esc(t('cm_by', c.owner.display_name)) : ''}</span></div>
+      <span class="muted">${esc(t('cm_members', c.members))}${c.owner ? ' · ' + t('cm_by', nickHtml(c.owner)) : ''}</span></div>
       ${me ? (me.rank < 255 ? `<button class="btn ghost" id="cmleave">${t('cm_leave')}</button>` : '') : c.banned ? `<b class="danger">${t('cm_banned')}</b>` : `<button class="btn mint" id="cmjoin">${t('cm_join')}</button>`}</div>
     ${c.description ? `<p class="muted">${esc(c.description)}</p>` : ''}
     <div class="tabs" id="cmtabs"><button class="on" data-t="channels">${t('cm_channels')}</button><button data-t="members">${t('cm_people')}</button><button data-t="places">${t('cm_places')}</button>${me ? `<button data-t="bank">${t('cm_bank')}</button>` : ''}</div>
@@ -1360,7 +1708,7 @@ async function communityPage(root, id) {
           <input type="number" min="0" max="${bank.bank}" step="1" value="0" name="u${m.id}" data-uid="${m.id}" style="width:110px"></div>`).join('')}
           <button class="btn" style="align-self:flex-start">${t('cm_bank_pay')}</button></form>` : ''}
         <h3>${t('cm_bank_history')}</h3>
-        ${bank.log.length ? `<div class="stack">${bank.log.map((e) => `<div class="card row"><span class="grow">${esc(e.reason === 'gamepass_sale' ? t('cm_bank_sale') : t('cm_bank_to', e.user?.display_name || '?'))}</span>
+        ${bank.log.length ? `<div class="stack">${bank.log.map((e) => `<div class="card row"><span class="grow">${esc(e.reason === 'gamepass_sale' ? t('cm_bank_sale') : ['visit_reward', 'visit_rewards'].includes(e.reason) ? t('visit_rewards') : t('cm_bank_to', e.user?.display_name || '?'))}</span>
           <b class="${e.delta > 0 ? 'mint' : 'danger'}">${e.delta > 0 ? '+' : ''}${e.delta}</b></div>`).join('')}</div>` : `<div class="empty">${t('cm_bank_empty')}</div>`}`;
       $('#cmpay')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1377,7 +1725,10 @@ async function communityPage(root, id) {
     } else {
       body.innerHTML = '<div class="loader"><i></i></div>';
       const { places } = await api('GET', `/api/communities/${id}/places`);
-      body.innerHTML = places.length ? `<div class="places">${places.map(placeCard).join('')}</div>` : `<div class="empty">${t('cm_no_places')}</div>`;
+      const earns = perms.has('bank') || me?.rank === 255 || c.owner?.id === state.me?.id;
+      body.innerHTML = places.length ? `<div class="places">${places.map((p) => earns
+        ? `<div class="community-reward-card">${placeCard(p)}<a class="subtle-link" href="/place/${encodeURIComponent(p.id)}#visit-rewards" data-link>${t('visit_rewards')} ${icon('arrow', 15)}</a></div>`
+        : placeCard(p)).join('')}</div>` : `<div class="empty">${t('cm_no_places')}</div>`;
     }
   };
   root.querySelectorAll('#cmtabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
@@ -1386,71 +1737,115 @@ async function communityPage(root, id) {
 
 function placeCard(p) {
   const total = p.likes + p.dislikes;
-  const rating = total ? Math.round((100 * p.likes) / total) + '%' : '—';
+  const rating = total ? Math.round((100 * p.likes) / total) + '%' : '–';
   return `<a class="card place-card" href="/place/${encodeURIComponent(p.id)}" data-link>
-    <img src="${esc(p.cover)}" alt="">
-    <h3>${esc(field(p, 'name'))}</h3>
-    <div class="muted">${t('by')} ${p.community ? esc(p.community.name) : nameHtml(p.author)}</div>
-    <div class="row muted" style="gap:14px;margin-top:6px"><span>♥ ${rating}</span><span><i class="dot on"></i> ${esc(t('playing_n', p.playing))}</span></div></a>`;
+    <img src="${esc(p.cover || '/img/place-cover.png')}" width="800" height="450" alt="" loading="lazy" decoding="async">
+    <div class="place-card-body"><h3>${esc(field(p, 'name'))}</h3>
+      <div class="muted place-card-maker">${t('by')} ${p.community ? esc(p.community.name) : nameHtml(p.author)}</div>
+      <div class="place-card-facts"><span aria-label="${esc(total ? t('liked', rating) : t('no_ratings'))}">♥ ${rating}</span>
+        <span><i class="dot ${p.playing > 0 ? 'on' : ''}"></i> ${esc(t('playing_n', p.playing))}</span></div>
+      ${p.played_at ? `<div class="place-card-date">${icon('history', 15)}${esc(t('last_played', ago(p.played_at)))}</div>` : ''}
+    </div></a>`;
 }
 
 async function placePage(root, id) {
-  if (!state.me) { sessionStorage.setItem('after_login', location.pathname); return go('/login'); }
-  const draw = async () => {
+  if (!state.me) return loginForCurrentPage();
+  root.dataset.view = 'place';
+  let focusRewards = location.hash === '#visit-rewards';
+  let request = 0;
+  const draw = async (keepFocus = '') => {
+    const current = ++request;
     const { place: p, servers } = await api('GET', '/api/places/' + encodeURIComponent(id));
+    if (!root.isConnected || current !== request) return;
     const total = p.likes + p.dislikes;
     const pct = total ? Math.round((100 * p.likes) / total) : 0;
+    const rating = total ? pct + '%' : '–';
     const created = new Date(p.created_at).toLocaleDateString(state.lang === 'ru' ? 'ru-RU' : 'en-US');
-    const mine = p.author.id === state.me.id;
+    const mine = p.author.id === state.me?.id;
     const studio = p.kind === 'studio';
     const game = `data-game="${esc(p.id)}"`;
-    root.innerHTML = `<a href="/" data-link class="muted">${t('back')}</a>
-      <div class="place" style="margin-top:14px">
-        <img src="${esc(p.cover)}" alt="">
-        <div class="stack">
-          <div class="row">${p.cover_square ? `<img class="square" src="${esc(p.cover_square)}" alt="">` : ''}<h1 style="margin:0">${esc(field(p, 'name'))}</h1></div>
-          ${p.community
-            ? `<a class="row" style="gap:10px" href="/c/${p.community.id}" data-link>${t('by')} ${emblem(p.community, 32)}<b>${esc(p.community.name)}</b></a>`
-            : `<a class="row" style="gap:10px" href="/u/${encodeURIComponent(p.author.username)}" data-link>${t('by')} ${p.author.id ? bust(p.author, 'small') : ''}<b>${nameHtml(p.author)}</b></a>`}
-          <div class="row" style="flex-wrap:wrap;gap:8px">
+    const creator = p.community
+      ? `<a class="detail-creator" href="/c/${p.community.id}" data-link>${emblem(p.community, 30)}${t('by')} <b>${esc(p.community.name)}</b></a>`
+      : `<a class="detail-creator" href="/u/${encodeURIComponent(p.author.username)}" data-link>${p.author.id ? bust(p.author, 'small') : ''}${t('by')} <b>${nameHtml(p.author)}</b></a>`;
+    const serverRows = servers.map((s) => `<div class="card server">
+      <div class="grow"><h3>${esc(field(s, 'name'))}</h3><span class="muted">${s.friends.length ? esc(t('friends_here', s.friends.join(', '))) : '#' + esc(s.id)}</span></div>
+      <div class="server-load"><b>${s.players} / ${s.max_players}</b><div class="meter" aria-hidden="true"><i style="width:${(s.players / Math.max(1, s.max_players)) * 100}%"></i></div></div>
+      <button class="btn mint" data-play="${esc(s.id)}" ${game} ${s.players >= s.max_players ? 'disabled' : ''}>${s.players >= s.max_players ? t('full') : t('join')}</button>
+    </div>`).join('');
+    root.innerHTML = `<a href="${esc(discoverBack)}" data-link class="subtle-link back-discover">${icon('back', 17)}${t('discover')}</a>
+      <section class="detail-hero" aria-labelledby="place-title">
+        <img class="detail-cover" src="${esc(p.cover || '/img/place-cover.png')}" width="800" height="450" alt="" fetchpriority="high">
+        <div class="detail-info">
+          <p class="eyebrow">${t(studio ? 'place_community' : 'place_official')}</p>
+          <div class="detail-title">${p.cover_square ? `<img src="${esc(p.cover_square)}" width="56" height="56" alt="">` : ''}<h1 id="place-title">${esc(field(p, 'name'))}</h1></div>
+          ${creator}
+          <div class="detail-facts">
             ${p.visibility !== 'public' ? `<span class="pill">${esc(t('vis_' + p.visibility))}</span>` : ''}
-            <span class="pill"><i class="dot on"></i>${esc(t('playing_n', p.playing))}</span>
-            <span class="pill">${esc(t('visits_n', p.visits))}</span>
-            <span class="pill">♥ ${esc(t('liked', total ? pct + '%' : '—'))}</span></div>
-          <div class="row">
-            <button class="btn ${p.my_vote === 1 ? '' : 'ghost'}" data-vote="${p.my_vote === 1 ? 0 : 1}">${THUMB} ${p.likes}</button>
-            <button class="btn ${p.my_vote === -1 ? '' : 'ghost'}" data-vote="${p.my_vote === -1 ? 0 : -1}">${THUMB_DOWN} ${p.dislikes}</button>
-            <div class="meter grow"><i style="width:${pct}%;background:var(--online)"></i></div></div>
-          <button class="btn big" data-play="auto" ${game}>▶ ${t('play')}</button>
-          <span class="muted" style="font-size:14px">${t('play_hint')}</span>
-          ${studio && !mine ? `<div class="row more"><button class="link danger" id="report-place">${t('report_place')}</button>${isStaff() ? `<button class="btn small danger" id="staff-del-place">🗑 ${t('delete')}</button>` : ''}</div>` : ''}
-        </div></div>
-      <div class="card" style="margin-top:20px"><h3>${t('about')}</h3><p style="margin:6px 0;white-space:pre-line">${esc(field(p, 'description')) || `<span class="muted">${t('no_description')}</span>`}</p>
-        <span class="muted">${esc(t('created', created))}${studio && p.updated_at ? ' · ' + esc(t('updated', ago(p.updated_at))) : ''}</span></div>
-      ${studio && mine ? '<div id="owner" style="margin-top:20px"></div>' : ''}
-      <div class="row" style="margin-top:30px"><h2 class="grow" style="margin:0">${t('servers')}</h2><button class="btn ghost" data-play="new" ${game}>${t('new_server')}</button></div>
-      <div class="stack" style="margin-top:14px">${servers.length ? servers.map((s) => `<div class="card server">
-          <div class="grow"><h3>${esc(field(s, 'name'))}</h3><span class="muted">${s.friends.length ? esc(t('friends_here', s.friends.join(', '))) : '#' + esc(s.id)}</span></div>
-          <div class="stack" style="gap:6px;align-items:flex-end"><b>${s.players} / ${s.max_players}</b><div class="meter"><i style="width:${(s.players / s.max_players) * 100}%"></i></div></div>
-          <button class="btn mint" data-play="${esc(s.id)}" ${game} ${s.players >= s.max_players ? 'disabled' : ''}>${s.players >= s.max_players ? t('full') : t('join')}</button>
-        </div>`).join('') : `<div class="empty">${t('no_servers')}</div>`}</div>
-      ${studio ? '<div id="passes" style="margin-top:30px"></div><div id="badges" style="margin-top:30px"></div>' : ''}
-      <div id="comments" style="margin-top:30px"></div>`;
-    root.querySelectorAll('[data-vote]').forEach((b) => b.addEventListener('click', async () => {
-      try { await api('POST', `/api/places/${encodeURIComponent(id)}/vote`, { value: Number(b.dataset.vote) }); draw(); }
-      catch (e) { toast(e.message, 'error'); }
-    }));
-    $('#report-place')?.addEventListener('click', () => reportDialog(p.author, { place_id: p.id }));
-    // Staff: take down someone else's place that breaks the rules.
-    $('#staff-del-place')?.addEventListener('click', async () => {
-      if (!confirm(`${t('delete_place_q')}\n\n${field(p, 'name')} · @${p.author.username}`)) return;
-      try { await api('DELETE', `/api/studio/places/${encodeURIComponent(p.id)}`); toast(t('saved')); go('/'); }
-      catch (e) { toast(e.message, 'error'); }
+            <span class="pill"><i class="dot ${p.playing > 0 ? 'on' : ''}"></i>${esc(t('playing_n', p.playing))}</span>
+            <span class="pill">${esc(t('visits_n', p.visits))}</span><span class="pill">♥ ${esc(total ? t('liked', rating) : t('no_ratings'))}</span>
+          </div>
+          <div class="detail-actions">
+            <button type="button" class="btn big" data-play="auto" ${game}>${icon('play', 20)}${t('play')}</button>
+            ${bookmarkButton(p, true)}
+          </div>
+          <p class="muted detail-play-hint">${t('play_hint')}</p>
+          <div class="detail-feedback">
+            <button type="button" class="btn small ${p.my_vote === 1 ? '' : 'ghost'}" data-vote="like" aria-label="${t('like_place')}" aria-pressed="${p.my_vote === 1}">${THUMB} ${p.likes}</button>
+            <button type="button" class="btn small ${p.my_vote === -1 ? '' : 'ghost'}" data-vote="dislike" aria-label="${t('dislike_place')}" aria-pressed="${p.my_vote === -1}">${THUMB_DOWN} ${p.dislikes}</button>
+            <button type="button" class="btn small ghost" data-copy-place>${icon('link', 17)}${t('copy_link')}</button>
+          </div>
+        </div>
+      </section>
+      <section class="card detail-about"><h2>${t('about')}</h2><p>${esc(field(p, 'description')) || `<span class="muted">${t('no_description')}</span>`}</p>
+        <div class="detail-about-foot"><span class="muted">${esc(t('created', created))}${studio && p.updated_at ? ' · ' + esc(t('updated', ago(p.updated_at))) : ''}</span>
+          ${studio && !mine ? `<button class="link danger" id="report-place">${t('report_place')}</button>${isStaff() ? `<button class="btn small danger" id="staff-del-place">${t('delete')}</button>` : ''}` : ''}</div>
+      </section>
+      ${studio && (mine || p.community) ? '<section id="visit-rewards" class="detail-section plus-card reward-panel" tabindex="-1" hidden></section>' : ''}
+      ${studio && mine ? '<div id="owner" class="detail-section"></div>' : ''}
+      <section class="detail-section" aria-labelledby="server-title">
+        <div class="catalog-heading"><div><h2 id="server-title">${t('place_live')}</h2><p class="muted">${esc(t('server_count', servers.length))}</p></div>
+          <button type="button" class="btn ghost" data-play="new" ${game}>${t('new_server')}</button></div>
+        <div class="stack">${serverRows || `<div class="empty">${t('no_servers')}</div>`}</div>
+      </section>
+      ${studio ? '<div id="passes" class="detail-section"></div><div id="badges" class="detail-section"></div>' : ''}
+      <section id="comments" class="detail-section"></section>`;
+    bindBookmark($('[data-bookmark]', root), p);
+    $('[data-copy-place]', root).addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(new URL('/place/' + encodeURIComponent(p.id), location.origin).href);
+        toast(t('copied'));
+      } catch { toast(t('copy_link_error'), 'error'); }
     });
-    if (studio && mine) ownerPanel($('#owner'), p, draw);
-    if (studio) passesBlock($('#passes'), p, mine).catch(() => {});
-    if (studio) badgesBlock($('#badges'), p, mine).catch(() => {});
-    commentsBlock($('#comments'), p);
+    let voting = false;
+    root.querySelectorAll('[data-vote]').forEach((b) => b.addEventListener('click', async () => {
+      if (voting) return;
+      voting = true;
+      const desired = b.dataset.vote === 'like' ? 1 : -1;
+      b.setAttribute('aria-busy', 'true');
+      try {
+        await api('POST', `/api/places/${encodeURIComponent(id)}/vote`, { value: p.my_vote === desired ? 0 : desired });
+        if (root.isConnected) await draw(`[data-vote="${b.dataset.vote}"]`);
+      } catch (e) { if (root.isConnected) toast(e.message, 'error'); }
+      finally { voting = false; b.removeAttribute('aria-busy'); }
+    }));
+    $('#report-place', root)?.addEventListener('click', () => reportDialog(p.author, { place_id: p.id }));
+    $('#staff-del-place', root)?.addEventListener('click', async () => {
+      if (!confirm(`${t('delete_place_q')}\n\n${field(p, 'name')} · @${p.author.username}`)) return;
+      try {
+        await api('DELETE', `/api/studio/places/${encodeURIComponent(p.id)}`);
+        if (root.isConnected) { toast(t('saved')); go('/discover'); }
+      } catch (e) { if (root.isConnected) toast(e.message, 'error'); }
+    });
+    const reward = $('#visit-rewards', root);
+    if (reward) {
+      visitRewardsBlock(reward, p, { mine, focus: focusRewards });
+      focusRewards = false;
+    }
+    if (studio && mine) ownerPanel($('#owner', root), p, draw);
+    if (studio) passesBlock($('#passes', root), p, mine).catch(() => {});
+    if (studio) badgesBlock($('#badges', root), p, mine).catch(() => {});
+    commentsBlock($('#comments', root), p);
+    if (keepFocus) $(keepFocus, root)?.focus({ preventScroll: true });
   };
   await draw();
 }
@@ -1584,12 +1979,19 @@ async function commentsBlock(box, p) {
   const base = `/api/places/${encodeURIComponent(p.id)}/comments`;
   let list = [];
   let r;
-  try { r = await api('GET', base); } catch (e) { box.innerHTML = ''; return; }
+  try { r = await api('GET', base); }
+  catch {
+    if (!box.isConnected) return;
+    box.innerHTML = `<h2>${t('comments')}</h2><div class="catalog-message"><p>${t('comments_error')}</p><button class="btn small ghost">${t('retry')}</button></div>`;
+    $('button', box).addEventListener('click', () => commentsBlock(box, p));
+    return;
+  }
+  if (!box.isConnected) return;
   list = r.comments;
   const paint = () => {
     box.innerHTML = `<h2>${t('comments')}${list.length ? ` <span class="muted" style="font-size:18px">${list.length}${r.comments.length >= 30 ? '+' : ''}</span>` : ''}</h2>
       ${!r.enabled ? `<div class="empty">${t('comments_off')}</div>`
-        : r.can_post ? `<form class="row" id="cf" style="margin-bottom:14px"><input name="text" class="grow" maxlength="500" required placeholder="${t('comment_placeholder')}"><button class="btn">${icon('send', 20)}</button></form>`
+        : r.can_post ? `<form class="row" id="cf" style="margin-bottom:14px"><input name="text" class="grow" maxlength="500" required placeholder="${t('comment_placeholder')}"><button class="btn" aria-label="${t('send')}">${icon('send', 20)}</button></form>`
         : `<p class="muted">${t('comments_too_young')}</p>`}
       <div class="stack" id="cl">${list.length ? list.map(commentRow).join('') : r.enabled ? `<div class="empty">${t('no_comments')}</div>` : ''}</div>
       ${r.comments.length >= 30 ? `<button class="btn ghost" id="cmore" style="margin-top:12px">${t('load_more')}</button>` : ''}`;
@@ -1645,7 +2047,8 @@ async function studioPage(root) {
     $('#sp').innerHTML = places.length ? places.map((p) => `<div class="card row studio-row">
         <a href="/place/${encodeURIComponent(p.id)}" data-link><img src="${esc(p.cover)}" alt=""></a>
         <div class="grow"><a href="/place/${encodeURIComponent(p.id)}" data-link><h3 style="margin:0">${esc(field(p, 'name'))}</h3></a>
-          <span class="muted" style="font-size:14px">${esc(t('studio_line', p.visits, p.playing, ago(p.updated_at)))}</span></div>
+          <span class="muted" style="font-size:14px">${esc(t('studio_line', p.visits, p.playing, ago(p.updated_at)))}</span>
+          <a class="subtle-link studio-reward-link" href="/place/${encodeURIComponent(p.id)}#visit-rewards" data-link>${t('visit_rewards')} ${icon('arrow', 15)}</a></div>
         <select data-vis="${esc(p.id)}">${vis.map((v) => `<option value="${v}" ${p.visibility === v ? 'selected' : ''}>${t('vis_' + v)}</option>`).join('')}</select>
         <button class="btn small mint" data-play="auto" data-game="${esc(p.id)}">▶</button>
         <button class="link danger" data-delp="${esc(p.id)}">${t('delete')}</button></div>`).join('')
@@ -1945,9 +2348,10 @@ async function messagesPage(root) {
     if (c) open(c.user);
   });
   await loadList();
+  if (!root.isConnected) return;
   if (state.dmOpen) { const u = state.dmOpen; state.dmOpen = null; open(u); }
   const iv = setInterval(() => { loadList().catch(() => {}); poll().catch(() => {}); }, 3000);
-  onLeave(() => clearInterval(iv));
+  onLeave(() => clearInterval(iv), root);
 }
 
 // --- admin panel --------------------------------------------------------------
@@ -2103,17 +2507,23 @@ function setLang(code) {
   if (!LANG_CODES.has(code)) return;
   state.lang = code;
   localStorage.setItem('lang', code);
-  render();
+  render({ resetScroll: false });
+  $('#langsel')?.focus({ preventScroll: true });
 }
 
-function go(path) {
-  history.pushState({}, '', path);
-  render();
+function go(path, { replace = false } = {}) {
+  const url = new URL(path, location.href);
+  if (url.origin !== location.origin) return;
+  history[replace ? 'replaceState' : 'pushState']({}, '', url);
+  return render({ focus: true });
 }
 
 // The owner's giveaway, on top of every page while it runs (and a day after, with the winner).
 let gwTimer = 0;
+let gwRequest = 0;
 async function giveawayBanner() {
+  const request = ++gwRequest;
+  const revision = viewRevision;
   let el = $('#gw');
   if (!el) {
     el = document.createElement('div');
@@ -2122,6 +2532,7 @@ async function giveawayBanner() {
   }
   let g = null;
   try { g = (await api('GET', '/api/giveaway')).giveaway; } catch { /* no banner */ }
+  if (revision !== viewRevision || request !== gwRequest) return;
   clearInterval(gwTimer);
   if (!g || location.pathname !== '/') { el.innerHTML = ''; return; }
   const prize = `${g.amount.toLocaleString()} ${t(g.currency === 'pieces' ? 'gw_pieces' : 'gw_orbs')}`;
@@ -2132,7 +2543,7 @@ async function giveawayBanner() {
     return d > 0 ? `${d}${ud} ${h}${uh}` : h > 0 ? `${h}${uh} ${m}${um}` : `${m}${um} ${s % 60}${us}`;
   };
   const action = g.done
-    ? `<b>${g.winner ? `${t('gw_won')}: <a href="/u/${encodeURIComponent(g.winner.username)}" data-link>${esc(g.winner.display_name)}</a>` : t('gw_nobody')}</b>`
+    ? `<b>${g.winner ? `${t('gw_won')}: <a href="/u/${encodeURIComponent(g.winner.username)}" data-link>${nickHtml(g.winner)}</a>` : t('gw_nobody')}</b>`
     : g.entered ? `<span class="btn small ghost" style="pointer-events:none">✓ ${t('gw_in')}</span>`
     : `<button class="btn small mint" id="gw-enter">${t('gw_enter')}</button>`;
   el.innerHTML = `<div class="card row" style="margin:12px auto 0;max-width:1180px;gap:14px;flex-wrap:wrap;border:2px solid var(--accent)">
@@ -2152,18 +2563,23 @@ async function giveawayBanner() {
   });
 }
 
-async function render() {
+async function render({ focus = false, resetScroll = true } = {}) {
   const path = location.pathname;
+  const revision = ++viewRevision;
   cleanups.forEach((fn) => fn());
   cleanups = [];
   document.documentElement.lang = state.lang;
   renderNav(path);
   pollCounts();
-  // The giveaway banner only on the home page.
   if (path === '/') giveawayBanner();
   else { clearInterval(gwTimer); $('#gw')?.replaceChildren(); }
-  const root = $('#app');
-  root.innerHTML = '<div class="loader"><i></i></div>';
+  const old = $('#app');
+  const root = document.createElement('main');
+  root.id = 'app';
+  root.tabIndex = -1;
+  root.innerHTML = `<div class="loader" role="status" aria-label="${t('loading_view')}"><i></i></div>`;
+  old.replaceWith(root);
+  if (resetScroll) window.scrollTo(0, 0);
   try {
     if (path.startsWith('/messages') || path.startsWith('/friends/chats')) await messagesPage(root);
     else if (path.startsWith('/u/')) await profilePage(root, decodeURIComponent(path.slice(3)));
@@ -2173,24 +2589,50 @@ async function render() {
     else if (path === '/admin') await adminPage(root);
     else if (path === '/studio') await studioPage(root);
     else if (path.startsWith('/docs/studio')) await docsPage(root, path.split('/')[3] || 'index');
-    else if (SHOP_ROUTES[path]) await SHOP_ROUTES[path](root);
-    else await (pages[path] || pages['/'])(root);
+    else if (Object.hasOwn(SHOP_ROUTES, path)) await SHOP_ROUTES[path](root);
+    else await (Object.hasOwn(pages, path) ? pages[path] : pages['/'])(root);
   } catch (e) {
-    root.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+    if (revision !== viewRevision) return;
+    if (!state.me && (path.startsWith('/place/') || path === '/discover')) return loginForCurrentPage();
+    root.innerHTML = `<section class="catalog-message route-error"><h1>${t('place_load_error')}</h1>
+      <p>${esc(e.message)}</p><div class="hero-actions"><button type="button" class="btn" data-retry>${t('retry')}</button>
+      <a class="btn ghost" href="/" data-link>${t('home')}</a></div></section>`;
+    $('[data-retry]', root).addEventListener('click', () => render({ focus: true }));
   }
-  window.scrollTo(0, 0);
+  if (revision !== viewRevision) return;
+  const title = $('h1', root)?.textContent?.trim();
+  document.title = title ? `${title} · Meltiew` : 'Meltiew';
+  if (focus && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
 }
 
-document.addEventListener('click', (e) => {
+function siteClick(e) {
+  document.querySelectorAll('.nav-more[open]').forEach((menu) => { if (!menu.contains(e.target)) menu.open = false; });
   const link = e.target.closest('[data-link]');
-  if (link && !e.metaKey && !e.ctrlKey) {
+  if (link && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey &&
+    !link.hasAttribute('download') && (!link.target || link.target === '_self')) {
+    const href = link.getAttribute('href');
+    if (!href || !href.startsWith('/') || href.startsWith('//')) return;
     e.preventDefault();
-    return go(link.getAttribute('href'));
+    return go(href);
   }
   const play = e.target.closest('[data-play]');
   if (play) launch(play.dataset.play, play.dataset.game);
+}
+document.addEventListener('click', siteClick);
+document.addEventListener('keydown', (e) => {
+  const summary = e.target.closest('.nav-more > summary');
+  if (summary && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    if (!e.repeat) summary.parentElement.open = !summary.parentElement.open;
+    return;
+  }
+  if (e.key !== 'Escape') return;
+  const menu = e.target.closest('.nav-more[open]');
+  if (!menu) return;
+  menu.open = false;
+  $('summary', menu).focus();
 });
-window.addEventListener('popstate', render);
+window.addEventListener('popstate', () => render({ focus: true }));
 
 (async () => {
   if (state.token) {

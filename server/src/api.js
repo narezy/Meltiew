@@ -25,6 +25,7 @@ const ONLINE_WINDOW_MS = 60_000;
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 60;
 const MAX_BODY = 16 * 1024;
 const MAX_RENDER_BODY = 600 * 1024;
+const MAX_SAVED_PLACES = 200;
 // Studio: whole place files and images.
 const MAX_STUDIO_BODY = 12 * 1024 * 1024;
 const LAUNCH_TTL_MS = 3 * 60_000;
@@ -141,6 +142,12 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
     one: db.prepare('SELECT * FROM places WHERE id = ?'),
     votes: db.prepare('SELECT COALESCE(SUM(v.value = 1), 0) + p.extra_likes AS likes, COALESCE(SUM(v.value = -1), 0) + p.extra_dislikes AS dislikes FROM places p LEFT JOIN place_votes v ON v.place_id = p.id WHERE p.id = ?'),
     myVote: db.prepare('SELECT value FROM place_votes WHERE place_id = ? AND user_id = ?'),
+    isSaved: db.prepare('SELECT 1 FROM saved_places WHERE user_id = ? AND place_id = ?'),
+    saved: db.prepare(`SELECT p.*, s.saved_at FROM saved_places s JOIN places p ON p.id = s.place_id
+      WHERE s.user_id = ? AND p.deleted = 0 ORDER BY s.saved_at DESC, p.id`),
+    savedCount: db.prepare('SELECT COUNT(*) AS n FROM saved_places s JOIN places p ON p.id = s.place_id WHERE s.user_id = ? AND p.deleted = 0'),
+    save: db.prepare('INSERT INTO saved_places (user_id, place_id, saved_at) VALUES (?, ?, ?) ON CONFLICT(user_id, place_id) DO NOTHING'),
+    unsave: db.prepare('DELETE FROM saved_places WHERE user_id = ? AND place_id = ?'),
     setVote: db.prepare('INSERT INTO place_votes (place_id, user_id, value) VALUES (?, ?, ?) ON CONFLICT(place_id, user_id) DO UPDATE SET value = excluded.value'),
     clearVote: db.prepare('DELETE FROM place_votes WHERE place_id = ? AND user_id = ?'),
     played: db.prepare('SELECT 1 FROM place_players WHERE place_id = ? AND user_id = ?'),
@@ -185,6 +192,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       likes: v.likes || 0,
       dislikes: v.dislikes || 0,
       my_vote: viewerId ? pq.myVote.get(p.id, viewerId)?.value || 0 : 0,
+      saved: !!(viewerId && pq.isSaved.get(viewerId, p.id)),
       playing: hub.playerCount(p.id),
       max_players: studio ? p.max_players : MAX_PLAYERS,
       // The owner gets the untranslated texts and every translation to edit.
@@ -260,7 +268,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
 
   /** A small author card (places, comments) that still draws the right avatar. */
   function authorCard(u) {
-    return { id: u.id, username: u.username, display_name: u.display_name, role: u.role || 'user', ...lookOf(u) };
+    return { id: u.id, username: u.username, display_name: u.display_name, role: u.role || 'user', meltiew_plus: economy.isPlus?.(u.id) === true, ...lookOf(u) };
   }
 
   function publicProfile(u, viewerId = null) {
@@ -271,6 +279,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       bio: u.bio,
       ...lookOf(u),
       role: u.role || 'user',
+      meltiew_plus: economy.isPlus?.(u.id) === true,
       created_at: u.created_at,
       friends: q.countFriends.get(u.id, u.id).n,
       ...presence(u),
@@ -463,6 +472,11 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
   hub.userLook = publicLook;
   store.isCommunityMember = (communityId, userId) => communities.isMember(communityId, userId);
 
+  function enterAccount(user) {
+    const dailyPieces = economy.claimDailyPieces?.(user.id);
+    return { token: issueSession(user.id), user: selfProfile(user), daily_pieces: dailyPieces };
+  }
+
   const routes = {
     // The accessory catalog (public, same for everyone).
     'GET /api/accessories': () => CATALOG,
@@ -545,7 +559,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       db.prepare('UPDATE users SET birthdate = ?, reg_ip = ?, email = ? WHERE id = ?').run(body.birthdate, ip, email, Number(info.lastInsertRowid));
       promoteOwner();
       const user = q.userById.get(Number(info.lastInsertRowid));
-      return { token: issueSession(user.id), user: selfProfile(user) };
+      return enterAccount(user);
     },
 
     'POST /api/login': async (req, body) => {
@@ -556,7 +570,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       }
       if (user.banned) throw new HttpError(403, user.ban_reason ? 'banned_reason' : 'banned', { r: user.ban_reason });
       q.touchUser.run(Date.now(), user.id);
-      return { token: issueSession(user.id), user: selfProfile(user) };
+      return enterAccount(user);
     },
 
     'POST /api/logout': (req) => {
@@ -569,7 +583,8 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       const { user } = requireAuth(req);
       // The first visit of the day (app or site) brings a few orbs.
       const daily = economy.claimDaily(user.id);
-      return { user: selfProfile(q.userById.get(user.id)), daily_bonus: daily };
+      const dailyPieces = economy.claimDailyPieces?.(user.id);
+      return { user: selfProfile(q.userById.get(user.id)), daily_bonus: daily, daily_pieces: dailyPieces };
     },
 
     'PATCH /api/me': (req, body) => {
@@ -820,6 +835,34 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
       const { user } = requireAuth(req);
       const p = visibleRow(user, params.id);
       return { place: placeView(p, user.id, pickLang(req)), servers: serversFor(p.id, user.id) };
+    },
+
+    'GET /api/me/saved': (req) => {
+      const { user } = requireAuth(req);
+      const lang = pickLang(req);
+      const places = pq.saved.all(user.id)
+        .filter(p => store.canSee(p, user, isFriend))
+        .map(p => ({ ...placeView(p, user.id, lang), saved_at: p.saved_at }));
+      return { places };
+    },
+
+    'PUT /api/places/:id/saved': (req, _body, _url, params) => {
+      const { user } = requireAuth(req);
+      if (!writeLimiter.allow('saved:' + user.id)) throw new HttpError(429, 'slow_down');
+      const p = visibleRow(user, params.id);
+      if (!pq.isSaved.get(user.id, p.id)) {
+        if (pq.savedCount.get(user.id).n >= MAX_SAVED_PLACES) throw new HttpError(409, 'saved_places_limit');
+        pq.save.run(user.id, p.id, Date.now());
+      }
+      return { saved: true };
+    },
+
+    'DELETE /api/places/:id/saved': (req, _body, _url, params) => {
+      const { user } = requireAuth(req);
+      if (!writeLimiter.allow('saved:' + user.id)) throw new HttpError(429, 'slow_down');
+      const id = pq.one.get(params.id)?.parent_id || params.id;
+      pq.unsave.run(user.id, id);
+      return { saved: false };
     },
 
     'POST /api/places/:id/vote': (req, body, _url, params) => {
@@ -1150,7 +1193,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
     giveaways.routes,
     support.routes,
     clothing.routes,
-    createStudioRoutes({ db, hub, store, communities, requireAuth, requireStaff, HttpError, bad, cleanText, writeLimiter, publicProfile, authorCard, isFriend, placeView, pickLang }),
+    createStudioRoutes({ db, hub, store, communities, economy, requireAuth, requireStaff, HttpError, bad, cleanText, writeLimiter, publicProfile, authorCard, isFriend, placeView, pickLang }),
   );
 
   const compiled = Object.entries(routes).map(([key, handler]) => {
@@ -1176,7 +1219,7 @@ export function createApi({ db, hub, renderDir, store, supportDir, owner = proce
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store',
         'access-control-allow-origin': '*',
-        'access-control-allow-headers': 'authorization, content-type, x-lang, x-client, x-client-version',
+        'access-control-allow-headers': 'authorization, content-type, x-lang, x-client, x-client-version, x-meltiew-studio',
         'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
       });
       res.end(body);

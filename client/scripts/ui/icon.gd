@@ -2,12 +2,31 @@ class_name Icon
 extends Control
 ## Small vector icon set drawn with canvas primitives (no image assets).
 
-var kind := "home"
+var kind := "home":
+	set(v):
+		if kind != v:
+			kind = v
+			queue_redraw()
 var color := UI.TEXT:
 	set(v):
-		color = v
-		queue_redraw()
-var stroke := 2.6
+		if color != v:
+			color = v
+			queue_redraw()
+var stroke := 2.6:
+	set(v):
+		if stroke != v:
+			stroke = v
+			queue_redraw()
+
+var _shapes := PackedStringArray()
+
+const RASTER_SCALE := 6.0
+
+static var _vector_tex := {}
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 static func make(icon_kind: String, px := 26, tint := UI.TEXT) -> Icon:
@@ -17,8 +36,6 @@ static func make(icon_kind: String, px := 26, tint := UI.TEXT) -> Icon:
 	i.custom_minimum_size = Vector2(px, px)
 	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if icon_kind in ["piece", "orb"]:
-		i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return i
 
 
@@ -37,38 +54,78 @@ static func currency_texture(which: String) -> Texture2D:
 	return _currency_tex[which]
 
 
-func _line(pts: Array, w := -1.0) -> void:
-	var s := size.x / 24.0
-	var packed := PackedVector2Array()
-	for p in pts:
-		packed.append(p * s)
-	draw_polyline(packed, color, (stroke if w < 0 else w) * s, true)
-	for p in [pts[0], pts[pts.size() - 1]]:
-		draw_circle(p * s, (stroke if w < 0 else w) * s * 0.5, color)
+static func _points_string(points: Array) -> String:
+	var encoded := PackedStringArray()
+	for p: Vector2 in points:
+		encoded.append("%.3f,%.3f" % [p.x, p.y])
+	return " ".join(encoded)
 
 
-func _circle(c: Vector2, r: float, filled := false) -> void:
-	var s := size.x / 24.0
-	if filled:
-		draw_circle(c * s, r * s, color)
-	else:
-		draw_arc(c * s, r * s, 0, TAU, 40, color, stroke * s, true)
+func _line(points: Array, width := -1.0) -> void:
+	_shapes.append('<polyline points="%s" %s/>' % [_points_string(points), _stroke_style(stroke if width < 0.0 else width)])
 
 
-func _arc(c: Vector2, r: float, a0: float, a1: float) -> void:
-	var s := size.x / 24.0
-	draw_arc(c * s, r * s, a0, a1, 24, color, stroke * s, true)
+func _stroke_style(width: float) -> String:
+	return 'fill="none" stroke="#fff" stroke-width="%.3f" stroke-linecap="round" stroke-linejoin="round"' % width
 
 
-func _poly(pts: Array) -> void:
-	var s := size.x / 24.0
-	var packed := PackedVector2Array()
-	for p in pts:
-		packed.append(p * s)
-	draw_colored_polygon(packed, color)
+func _circle(c: Vector2, radius: float, filled := false) -> void:
+	var style := 'fill="#fff"' if filled else _stroke_style(stroke)
+	_shapes.append('<circle cx="%.3f" cy="%.3f" r="%.3f" %s/>' % [c.x, c.y, radius, style])
+
+
+func _arc(c: Vector2, radius: float, a0: float, a1: float) -> void:
+	if absf(a1 - a0) >= TAU - 0.0001:
+		_circle(c, radius)
+		return
+	var start := c + Vector2.from_angle(a0) * radius
+	var finish := c + Vector2.from_angle(a1) * radius
+	var large := 1 if absf(a1 - a0) > PI else 0
+	var sweep := 1 if a1 > a0 else 0
+	_shapes.append('<path d="M%.3f,%.3f A%.3f,%.3f 0 %d %d %.3f,%.3f" %s/>' % [
+		start.x, start.y, radius, radius, large, sweep, finish.x, finish.y, _stroke_style(stroke),
+	])
+
+
+func _poly(points: Array) -> void:
+	_shapes.append('<polygon points="%s" fill="#fff"/>' % _points_string(points))
+
+
+func _vector_texture() -> Texture2D:
+	var key := "%s/%s" % [kind, stroke]
+	if _vector_tex.has(key):
+		return _vector_tex[key]
+	_shapes.clear()
+	_build_vector()
+	if _shapes.is_empty():
+		return null
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">%s</svg>' % "".join(_shapes)
+	_shapes.clear()
+	var img := Image.new()
+	if img.load_svg_from_string(svg, RASTER_SCALE) != OK:
+		return null
+	img.fix_alpha_edges()
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_vector_tex[key] = tex
+	return tex
 
 
 func _draw() -> void:
+	var side := minf(size.x, size.y)
+	if side <= 0.0:
+		return
+	var extent := Vector2.ONE * side
+	var rect := Rect2((size - extent) * 0.5, extent)
+	if kind in ["piece", "orb"]:
+		draw_texture_rect(currency_texture(kind), rect, false)
+		return
+	var tex := _vector_texture()
+	if tex != null:
+		draw_texture_rect(tex, rect, false, color)
+
+
+func _build_vector() -> void:
 	match kind:
 		"home":
 			_line([Vector2(3, 11), Vector2(12, 3.5), Vector2(21, 11)])
@@ -217,9 +274,6 @@ func _draw() -> void:
 			_line([Vector2(15, 4), Vector2(7, 12), Vector2(15, 20)])
 		"down":
 			_line([Vector2(5, 9), Vector2(12, 16), Vector2(19, 9)])
-		"piece", "orb":
-			# The currencies are drawn from the same SVGs as the website, smooth at any size.
-			draw_texture_rect(currency_texture(kind), Rect2(Vector2.ZERO, size), false)
 		"lock":
 			# A padlock: shift lock.
 			_line([Vector2(5, 11), Vector2(19, 11), Vector2(19, 21), Vector2(5, 21), Vector2(5, 11)])

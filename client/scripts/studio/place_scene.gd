@@ -6,6 +6,7 @@ extends Node3D
 ## Parts that don't block players still get hit by clicks and Studio selection.
 const LAYER_WORLD := 1
 const LAYER_GHOST := 1 << 7
+const BeamRenderer := preload("res://scripts/studio/place_beams.gd")
 const SKY_SHADER := preload("res://assets/shaders/place_sky.gdshader")
 const SKY_PRESETS := {
 	"Day": {"top": "#6fa8ef", "horizon": "#d9ecff", "bottom": "#9fb0bf", "sun": "#fff4d6", "stars": 0.0, "clouds": 0.55, "ambient": "#b9c4e6"},
@@ -72,6 +73,9 @@ var _no_sun_shadow := false  # dropped while the phone's GPU couldn't keep up
 var _noise := {}
 var highlights := PlaceHighlights.new(self)
 var effects: PlaceEffects
+var beams: BeamRenderer
+var _attachments := {}
+var _attachment_axes: Mesh
 
 
 func _ready() -> void:
@@ -104,6 +108,9 @@ func bind(t: PlaceTree) -> void:
 	effects = PlaceEffects.new()
 	add_child(effects)
 	effects.setup(self)
+	beams = BeamRenderer.new()
+	add_child(beams)
+	beams.setup(tree, attachment_node)
 	tree.added.connect(_on_added)
 	tree.removed.connect(_on_removed)
 	tree.changed.connect(_on_changed)
@@ -142,6 +149,15 @@ func body_of(id: String) -> CollisionObject3D:
 
 func mesh_of(id: String) -> MeshInstance3D:
 	return _parts.get(id, {}).get("mesh")
+
+
+func attachment_node(id: String) -> Node3D:
+	return _attachments.get(id)
+
+
+func attachment_transform(id: String) -> Transform3D:
+	var anchor := attachment_node(id)
+	return anchor.global_transform if anchor else Transform3D.IDENTITY
 
 
 ## A Rig's or Humanoid's *Angle properties as { bone: Vector3 degrees } for its Melly.
@@ -274,6 +290,10 @@ func _on_changed(id: String, key: String) -> void:
 			_build(id)
 		else:
 			_style_part(id)
+			if key == "Size" or key == "Shape":
+				for kid: String in tree.kids(id):
+					if _decals.has(kid):
+						_style_decal(kid)
 	elif _pmeshes.has(id):
 		if key == "Position" or key == "Rotation":
 			_pmeshes[id].body.global_transform = _transform_of(id)
@@ -285,6 +305,10 @@ func _on_changed(id: String, key: String) -> void:
 		_style_rig(id, key)
 	elif _lights.has(id):
 		_style_light(id)
+	elif _attachments.has(id):
+		_style_attachment(id)
+	elif beams and beams.has(id):
+		beams.restyle(id)
 	elif _decals.has(id):
 		_style_decal(id)
 	elif _clothing.has(id):
@@ -326,7 +350,11 @@ func _build(id: String) -> void:
 		_build_rig(id)
 	elif c == "PointLight" or c == "SpotLight":
 		_build_light(id)
-	elif c == "Decal":
+	elif c == "Attachment":
+		_build_attachment(id)
+	elif c == "Beam":
+		beams.add(id)
+	elif tree.is_a(id, "Decal"):
 		_build_decal(id)
 	elif c == "Explosion":
 		_explosion_fx(id)
@@ -347,10 +375,13 @@ func _build(id: String) -> void:
 func _destroy(id: String) -> void:
 	if _parts.has(id):
 		var body: Node = _parts[id].body
-		# Lights hanging on this part go with it; forget them first.
-		for c in body.get_children():
-			if c is Light3D and c.has_meta("place_id"):
-				_lights.erase(str(c.get_meta("place_id")))
+		for child in body.get_children():
+			var kid := id_of(child)
+			if kid != "":
+				_lights.erase(kid)
+				_decals.erase(kid)
+				if _attachments.has(kid):
+					_destroy_attachment(kid)
 		body.queue_free()
 		_parts.erase(id)
 		_rigid.erase(id)
@@ -372,6 +403,10 @@ func _destroy(id: String) -> void:
 		if is_instance_valid(_lights[id]):
 			_lights[id].queue_free()
 		_lights.erase(id)
+	if _attachments.has(id):
+		_destroy_attachment(id)
+	if beams:
+		beams.remove(id)
 	if _decals.has(id):
 		if is_instance_valid(_decals[id]):
 			_decals[id].queue_free()
@@ -829,9 +864,16 @@ func _style_part(id: String) -> void:
 			ws.points = PackedVector3Array(pts)
 			shape.shape = ws
 		_:
-			var bm := BoxMesh.new()
-			bm.size = size
-			mesh.mesh = bm
+			if c == "Ladder":
+				var spacing := _ladder_spacing(id)
+				var frame := Vector4(size.x, size.y, size.z, spacing)
+				if entry.get("ladder_frame") != frame:
+					mesh.mesh = _ladder_mesh(size, spacing)
+					entry["ladder_frame"] = frame
+			else:
+				var bm := BoxMesh.new()
+				bm.size = size
+				mesh.mesh = bm
 			var bs := BoxShape3D.new()
 			bs.size = size
 			shape.shape = bs
@@ -888,6 +930,37 @@ func _kind_material(kind: String) -> StandardMaterial3D:
 			m.uv1_world_triplanar = true
 			m.uv1_scale = Vector3.ONE * 0.5
 	return m
+
+
+func _number_prop(id: String, key: String) -> float:
+	var value: Variant = tree.prop(id, key)
+	if (value is int or value is float) and is_finite(float(value)):
+		return float(value)
+	return float(StudioSchema.default_of(tree.cls(id), key))
+
+
+func _ladder_spacing(id: String) -> float:
+	return clampf(_number_prop(id, "RungSpacing"), 0.2, 8.0)
+
+
+func _ladder_mesh(size: Vector3, spacing: float) -> ArrayMesh:
+	var count := ceili(clampf(size.y / spacing, 1.0, 64.0))
+	var pitch := size.y / count
+	var rail_width := minf(0.18, size.x * 0.18)
+	var rung_height := minf(0.13, pitch * 0.35)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(rail_width, size.y, size.z)
+	var rung := BoxMesh.new()
+	rung.size = Vector3(size.x - rail_width * 1.5, rung_height, size.z * 0.78)
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x := (size.x - rail_width) * 0.5
+	mesh.append_from(rail, 0, Transform3D(Basis.IDENTITY, Vector3(-x, 0, 0)))
+	mesh.append_from(rail, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+	for i in count:
+		var y := (float(i) + 0.5) * pitch - size.y * 0.5
+		mesh.append_from(rung, 0, Transform3D(Basis.IDENTITY, Vector3(0, y, 0)))
+	return mesh.commit()
 
 
 func _wedge_points(s: Vector3) -> Array:
@@ -998,7 +1071,10 @@ func visual_copy(id: String) -> Node3D:
 ## A part's shape as a mesh, sized (as _style_part draws it).
 func _shape_mesh(id: String) -> Mesh:
 	var size: Vector3 = (tree.prop(id, "Size") as Vector3).max(Vector3.ONE * 0.05)
-	var kind := str(tree.prop(id, "Shape")) if tree.cls(id) == "Part" else "Block"
+	var c := tree.cls(id)
+	if c == "Ladder":
+		return _ladder_mesh(size, _ladder_spacing(id))
+	var kind := str(tree.prop(id, "Shape")) if c == "Part" else "Block"
 	match kind:
 		"Ball":
 			var d := minf(size.x, minf(size.y, size.z))
@@ -1289,10 +1365,76 @@ static func _facing(n: Vector3) -> Basis:
 	return Basis.looking_at(n, up)
 
 
+func _build_attachment(id: String) -> void:
+	var holder := body_of(tree.parent_of(id))
+	if holder == null or _attachments.has(id):
+		return
+	var anchor := Node3D.new()
+	anchor.set_meta("place_id", id)
+	holder.add_child(anchor)
+	_attachments[id] = anchor
+	_style_attachment(id)
+	for kid in tree.kids(id):
+		_build(kid)
+
+
+func _style_attachment(id: String) -> void:
+	var anchor := attachment_node(id)
+	var raw_pos: Variant = tree.prop(id, "Position")
+	var raw_orientation: Variant = tree.prop(id, "Orientation")
+	var position: Vector3 = raw_pos if raw_pos is Vector3 and raw_pos.is_finite() else Vector3.ZERO
+	var orientation: Vector3 = raw_orientation if raw_orientation is Vector3 and raw_orientation.is_finite() else Vector3.ZERO
+	anchor.transform = Transform3D(Basis.from_euler(orientation * (PI / 180.0)), position)
+	var marker := anchor.get_node_or_null("AttachmentAxes") as MeshInstance3D
+	var show_axes: bool = editing or tree.prop(id, "Visible") == true
+	if show_axes and marker == null:
+		marker = MeshInstance3D.new()
+		marker.name = "AttachmentAxes"
+		marker.mesh = _axes_mesh()
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		anchor.add_child(marker)
+	if marker:
+		marker.visible = show_axes
+
+
+func _axes_mesh() -> Mesh:
+	if _attachment_axes == null:
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.vertex_color_use_as_albedo = true
+		material.no_depth_test = editing
+		var axes := ImmediateMesh.new()
+		axes.surface_begin(Mesh.PRIMITIVE_LINES, material)
+		var directions := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+		var colors := [Color("#ff7799"), Color("#7ee0c3"), Color("#74beff")]
+		for i in 3:
+			var direction: Vector3 = directions[i]
+			axes.surface_set_color(colors[i])
+			axes.surface_add_vertex(-direction * 0.11)
+			axes.surface_set_color(colors[i])
+			axes.surface_add_vertex(direction * 0.35)
+		axes.surface_end()
+		_attachment_axes = axes
+	return _attachment_axes
+
+
+func _destroy_attachment(id: String) -> void:
+	var anchor := attachment_node(id)
+	for child in anchor.get_children():
+		var kid := id_of(child)
+		if kid != "":
+			_lights.erase(kid)
+	if effects:
+		for kid in tree.kids(id):
+			effects.remove(kid)
+	_attachments.erase(id)
+	anchor.queue_free()
+
+
 func _build_light(id: String) -> void:
 	var parent := tree.parent_of(id)
-	var holder: Node3D = body_of(parent)
-	if holder == null:
+	var holder := attachment_node(parent) if tree.cls(parent) == "Attachment" else body_of(parent)
+	if holder == null or _lights.has(id):
 		return
 	var light: Light3D = SpotLight3D.new() if tree.cls(id) == "SpotLight" else OmniLight3D.new()
 	light.set_meta("place_id", id)
@@ -1333,9 +1475,10 @@ func _style_light(id: String) -> void:
 ## A Decal: its picture over one whole face of its part, just off the surface.
 func _build_decal(id: String) -> void:
 	var holder: Node3D = body_of(tree.parent_of(id))
-	if holder == null:
+	if holder == null or _decals.has(id):
 		return
 	var mi := MeshInstance3D.new()
+	mi.set_meta("place_id", id)
 	mi.mesh = QuadMesh.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
@@ -1348,8 +1491,12 @@ func _build_decal(id: String) -> void:
 
 func _style_decal(id: String) -> void:
 	var mi: MeshInstance3D = _decals[id]
-	var size: Variant = tree.prop(tree.parent_of(id), "Size")
-	var s: Vector3 = size if size is Vector3 else Vector3.ONE
+	var parent := tree.parent_of(id)
+	var tiled := tree.cls(id) == "Texture"
+	var parent_mesh := mesh_of(parent)
+	var face_mesh: BoxMesh = parent_mesh.mesh as BoxMesh if parent_mesh else null
+	var size: Variant = tree.prop(parent, "Size")
+	var s: Vector3 = face_mesh.size if tiled and face_mesh else (size if size is Vector3 else Vector3.ONE)
 	var face := str(tree.prop(id, "Face"))
 	var n: Vector3 = FACE_NORMALS.get(face, Vector3.FORWARD)
 	var quad := mi.mesh as QuadMesh
@@ -1366,12 +1513,27 @@ func _style_decal(id: String) -> void:
 	var col: Color = tree.prop(id, "Color3") if tree.prop(id, "Color3") is Color else Color.WHITE
 	col.a = 1.0 - clampf(float(tree.prop(id, "Transparency")), 0.0, 1.0)
 	mat.albedo_color = col
-	var ref := str(tree.prop(id, "Texture"))
+	if tiled:
+		var u := clampf(_number_prop(id, "StudsPerTileU"), 0.05, 4096.0)
+		var v := clampf(_number_prop(id, "StudsPerTileV"), 0.05, 4096.0)
+		mat.texture_repeat = true
+		mat.uv1_scale = Vector3(minf(quad.size.x / u, 1024.0), minf(quad.size.y / v, 1024.0), 1.0)
+		mat.uv1_offset = Vector3(fposmod(-_number_prop(id, "OffsetStudsU") / u, 1.0),
+			fposmod(-_number_prop(id, "OffsetStudsV") / v, 1.0), 0.0)
+	var ref := str(tree.prop(id, "Texture")) if not tiled or face_mesh else ""
+	if str(mi.get_meta("asset_ref", "")) == ref:
+		mi.visible = not tiled or mat.albedo_texture != null
+		return
+	mi.set_meta("asset_ref", ref)
 	mat.albedo_texture = null
+	mi.visible = not tiled
 	if ref != "":
 		AssetCache.fetch(ref, func(tex: Texture2D):
-			if _decals.get(id) == mi and is_instance_valid(mi):
-				mat.albedo_texture = tex)
+			if is_instance_valid(mi) and _decals.get(id) == mi and mi.get_meta("asset_ref") == ref:
+				mat.albedo_texture = tex
+				mi.visible = not tiled or tex != null
+				if tex == null:
+					mi.remove_meta("asset_ref"))
 
 
 ## An Explosion: a flash and a burst of fire and smoke where it went off (the server

@@ -3,6 +3,9 @@ extends ScrollContainer
 ## Studio home: your places with their status and numbers. Create a new one,
 ## import a .melt file, open, play, see stats or delete.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+const VisitRewards := preload("res://scripts/ui/studio_visit_rewards.gd")
+
 var _list: VBoxContainer
 var _places_box: VBoxContainer
 var _clothing: StudioClothing
@@ -20,24 +23,24 @@ func _ready() -> void:
 	var head := UI.hbox(12)
 	var titles := UI.vbox(2)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UI.label(L.t("nav_studio"), 34, UI.TEXT, "black"))
-	var sub := UI.label(L.t("studio_sub"), 17, UI.MUTED)
+	titles.add_child(UI.label(L.t("nav_studio"), 34, Chrome.TEXT, "black"))
+	var sub := UI.label(L.t("studio_sub"), 17, Chrome.MUTED)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	titles.add_child(sub)
 	head.add_child(titles)
-	var imp := UI.button(L.t("st_import"), "ghost", 48)
+	var imp := Chrome.button(L.t("st_import"), "ghost", 36)
 	imp.pressed.connect(_import)
 	head.add_child(imp)
-	var create := UI.button("+ " + L.t("st_new_place"), "primary", 48)
+	var create := Chrome.button("+ " + L.t("st_new_place"), "primary", 36)
 	create.pressed.connect(_create)
 	head.add_child(create)
 	root.add_child(head)
 	# Places, and accessories (shirts for now).
 	var tabs := UI.hbox(8)
-	var tab_places := UI.button(L.t("st_tab_places"), "flat", 44)
-	var tab_acc := UI.button(L.t("st_tab_accessories"), "flat", 44)
+	var tab_places := Chrome.button(L.t("st_tab_places"), "flat", 36)
+	var tab_acc := Chrome.button(L.t("st_tab_accessories"), "flat", 36)
 	for b in [tab_places, tab_acc]:
-		b.theme_type_variation = "ChipButton"
+		b.theme_type_variation = "TabButton"
 		b.toggle_mode = true
 		tabs.add_child(b)
 	tab_places.button_pressed = true
@@ -60,8 +63,8 @@ func _ready() -> void:
 	tab_acc.pressed.connect(func(): show.call(true))
 	root = _places_box
 	if OS.has_feature("mobile"):
-		var warn := UI.card(14, Color(UI.CARD_2, 0.8), 16)
-		var wl := UI.label(L.t("st_mobile_text"), 15, UI.MUTED)
+		var warn := Chrome.card(14, Color(Chrome.SELECTED, 0.8))
+		var wl := UI.label(L.t("st_mobile_text"), 15, Chrome.MUTED)
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		warn.add_child(wl)
 		root.add_child(warn)
@@ -90,8 +93,8 @@ func refresh() -> void:
 		return
 	_communities = r.data.get("communities", [])
 	if r.data.places.is_empty():
-		var empty := UI.card(26, Color(UI.CARD, 0.6), 20)
-		var l := UI.label(L.t("st_no_places"), 18, UI.MUTED)
+		var empty := Chrome.card(12, Chrome.RAIL)
+		var l := UI.label(L.t("st_no_places"), 18, Chrome.MUTED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(l)
@@ -101,56 +104,60 @@ func refresh() -> void:
 
 
 func _row(p: Dictionary) -> Control:
-	var c := UI.card(12, UI.CARD, 20)
-	var h := UI.hbox(14)
+	var c := Chrome.card(9)
+	var h := UI.hbox(10)
 	c.add_child(h)
 	var cover := RoundedImage.new(null, 14)
-	cover.custom_minimum_size = Vector2(160, 90)
+	cover.custom_minimum_size = Vector2(124, 70)
 	h.add_child(cover)
+	var image_ref: WeakRef = weakref(cover)
 	AssetCache.fetch(str(p.get("cover", "")), func(t):
-		if is_instance_valid(cover):
-			cover.texture = t)
+		var target: RoundedImage = image_ref.get_ref()
+		if target:
+			target.texture = t)
 	var info := UI.vbox(4)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_row := UI.hbox(8)
-	name_row.add_child(UI.label(L.field(p, "name"), 21, UI.TEXT, "black"))
+	var name_label := Chrome.label(L.field(p, "name"), 18, Chrome.TEXT, "black")
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_row.add_child(name_label)
 	var vis := str(p.get("visibility", "private"))
-	var badge := UI.label(L.t("st_vis_" + vis), 12, UI.INK, "black")
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = {"public": UI.MINT, "friends": UI.ACCENT}.get(vis, UI.MUTED)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
+	var badge := UI.label(L.t("st_vis_" + vis), 12, Chrome.MUTED, "bold")
+	var sb := Chrome.box(Chrome.RAISED, 5, 6, 1)
 	badge.add_theme_stylebox_override("normal", sb)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_row.add_child(badge)
 	info.add_child(name_row)
-	info.add_child(UI.label(L.t("st_place_line", [int(p.visits), int(p.playing), UI.relative_time(float(p.get("updated_at", 0)))]), 14, UI.MUTED))
+	info.add_child(Chrome.prose(L.t("st_place_line", [int(p.visits), int(p.playing), UI.relative_time(float(p.get("updated_at", 0)))]), 13))
 	if p.get("community") is Dictionary:
 		var who := L.t("st_of_community", [str(p.community.name)])
 		if str(p.get("edited_by", "")) != "":
 			who += " · " + L.t("st_saved_by", [str(p.edited_by)])
-		info.add_child(UI.label(who, 14, UI.ACCENT, "bold"))
+		info.add_child(UI.label(who, 14, Chrome.ACCENT, "bold"))
+	if VisitRewards.eligible_root(p):
+		info.add_child(VisitRewards.entry(self, p))
 	h.add_child(info)
-	var edit := UI.button(L.t("st_open"), "primary", 44)
+	var edit := Chrome.button(L.t("st_open"), "primary", 36)
 	edit.pressed.connect(func():
 		Session.studio_place_id = str(p.id)
 		Session.studio_melt = {}
 		UI.goto("res://scenes/studio.tscn"))
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(edit)
-	var play := UI.button(L.t("play"), "mint", 44)
+	var play := Chrome.button(L.t("play"), "primary", 36)
 	play.pressed.connect(func(): _menu().play("auto", str(p.id)))
 	play.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(play)
 	var more := MenuButton.new()
 	more.text = "•••"
 	more.flat = true
-	more.custom_minimum_size = Vector2(52, 44)
+	more.custom_minimum_size = Vector2(38, 36)
 	more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	more.add_theme_font_size_override("font_size", 16)
-	more.add_theme_color_override("font_color", UI.TEXT)
-	more.add_theme_color_override("font_hover_color", UI.ACCENT)
+	more.add_theme_color_override("font_color", Chrome.TEXT)
+	more.add_theme_color_override("font_hover_color", Chrome.ACCENT)
 	var pm := more.get_popup()
 	pm.add_theme_font_size_override("font_size", 16)
 	pm.add_item(L.t("st_stats"), 0)
@@ -181,7 +188,7 @@ func _give(p: Dictionary) -> void:
 		for c in _communities:
 			if int(c.id) == int(cid):
 				name = str(c.name)
-		if not await UI.confirm(self, L.t("st_give_q", [L.field(p, "name"), name]), L.t("st_give_text"), L.t("st_give")):
+		if not await Chrome.confirm(self, L.t("st_give_q", [L.field(p, "name"), name]), L.t("st_give_text"), L.t("st_give")):
 			return
 		var r := await Api.request("PATCH", "/api/studio/places/" + str(p.id), {"community_id": int(cid)})
 		if r.ok:
@@ -210,24 +217,14 @@ func _create() -> void:
 
 ## Name for a new place, and whose it is (you or one of your communities).
 func _ask_name() -> Dictionary:
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	add_child(layer)
-	var dim := ColorRect.new()
-	dim.theme = UI.theme
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(center)
-	var card := UI.card(24, UI.CARD, 24)
-	card.custom_minimum_size.x = 440
-	center.add_child(card)
+	var sheet := Chrome.dialog(self, 460.0)
+	var layer: CanvasLayer = sheet[0]
+	var dim: Control = sheet[1]
+	var card: Control = sheet[2]
 	var v := UI.vbox(12)
 	card.add_child(v)
-	v.add_child(UI.label(L.t("st_new_place"), 24, UI.TEXT, "black"))
-	var input := UI.input(L.t("st_place_name"))
+	v.add_child(UI.label(L.t("st_new_place"), 24, Chrome.TEXT, "black"))
+	var input := Chrome.field(L.t("st_place_name"))
 	input.max_length = 60
 	v.add_child(input)
 	var owner := Picker.new(L.t("st_owner"))
@@ -238,22 +235,28 @@ func _ask_name() -> Dictionary:
 	owner.visible = not _communities.is_empty()
 	v.add_child(owner)
 	var row := UI.hbox(10)
-	var cancel := UI.button(L.t("cancel"), "ghost", 48)
+	var cancel := Chrome.button(L.t("cancel"), "ghost", 36)
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var ok := UI.button(L.t("st_create"), "primary", 48)
+	var ok := Chrome.button(L.t("st_create"), "primary", 36)
 	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(cancel)
 	row.add_child(ok)
 	v.add_child(row)
 	input.grab_focus()
 	var result := [null]
+	Chrome.escape(cancel)
+	UI.close_outside(dim, card, func(): result[0] = "")
 	cancel.pressed.connect(func(): result[0] = "")
 	ok.pressed.connect(func(): result[0] = input.text.strip_edges())
 	input.text_submitted.connect(func(t): result[0] = t.strip_edges())
-	while result[0] == null:
-		await get_tree().process_frame
+	var tree := get_tree()
+	while result[0] == null and is_instance_valid(layer) and not layer.is_queued_for_deletion():
+		await tree.process_frame
+	if not is_instance_valid(layer) or not is_instance_valid(owner):
+		return {}
+	var owner_id := int(owner.get_selected_id())
 	layer.queue_free()
-	return {"name": result[0], "community": int(owner.get_selected_id())}
+	return {"name": result[0], "community": owner_id}
 
 
 func _import() -> void:
@@ -274,31 +277,25 @@ func _stats(p: Dictionary) -> void:
 	if not r.ok:
 		UI.toast(r.message, "error")
 		return
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	add_child(layer)
-	var dim := ColorRect.new()
-	dim.theme = UI.theme
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(center)
-	var card := UI.card(22, UI.CARD, 24)
-	card.custom_minimum_size.x = 620
-	center.add_child(card)
+	if not is_inside_tree():
+		return
+	var sheet := Chrome.dialog(self, 620.0)
+	var layer: CanvasLayer = sheet[0]
+	var dim: Control = sheet[1]
+	var card: Control = sheet[2]
+	UI.close_outside(dim, card, layer.queue_free)
 	var v := UI.vbox(12)
 	card.add_child(v)
-	v.add_child(UI.label(L.field(p, "name"), 24, UI.TEXT, "black"))
+	v.add_child(UI.label(L.field(p, "name"), 24, Chrome.TEXT, "black"))
 	v.add_child(StudioSettings.stats_view(r.data.stats))
-	var close := UI.button(L.t("close"), "ghost", 46)
+	var close := Chrome.button(L.t("close"))
+	Chrome.escape(close)
 	close.pressed.connect(layer.queue_free)
 	v.add_child(close)
 
 
 func _delete(p: Dictionary) -> void:
-	if not await UI.confirm(self, L.t("st_delete_place_q"), L.field(p, "name"), L.t("st_delete"), true):
+	if not await Chrome.confirm(self, L.t("st_delete_place_q"), L.field(p, "name"), L.t("st_delete"), true):
 		return
 	var r := await Api.request("DELETE", "/api/studio/places/" + str(p.id))
 	if r.ok:

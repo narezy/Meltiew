@@ -9,6 +9,7 @@ signal status(text: String)
 const AXES := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 const AXIS_COLORS := [Color("#ff5d6c"), Color("#5fe08e"), Color("#4cc9f0")]
 const PICK_PX := 14.0
+const DEFAULT_CAMERA_FAR := 1500.0
 
 var doc: EditDoc
 var scene: PlaceScene
@@ -47,7 +48,7 @@ func setup(d: EditDoc) -> void:
 	add_child(vp)
 	cam = Camera3D.new()
 	cam.fov = 70
-	cam.far = 1500
+	cam.far = DEFAULT_CAMERA_FAR
 	cam.position = Vector3(16, 12, 20)
 	vp.add_child(cam)
 	var look := Basis.looking_at(-cam.position).get_euler()
@@ -114,16 +115,9 @@ func _process(delta: float) -> void:
 ## Instances with a Position that the selection moves (models move all their parts).
 func _movables() -> Array:
 	var out: Array = []
-	for id in doc.selection:
-		if not doc.tree.has(id):
-			continue
-		if StudioSchema.info(doc.tree.cls(id)).props.has("Position"):
-			out.append(id)
-		elif doc.tree.cls(id) in ["Model", "Folder"]:
-			for d in doc.tree.descendants(id):
-				if StudioSchema.info(doc.tree.cls(d)).props.has("Position") and not d in out:
-					out.append(d)
-	return out.filter(func(i): return doc.tree.is_descendant(i, doc.tree.service("Workspace")))
+	for group in doc.selection_position_groups():
+		out.append_array(group)
+	return out
 
 
 func _pivot(ids: Array) -> Vector3:
@@ -159,6 +153,13 @@ func _draw_overlay() -> void:
 	var any := false
 	# Selection boxes.
 	for id in doc.selection:
+		var anchor := scene.attachment_node(id)
+		if anchor:
+			if not any:
+				_line_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+				any = true
+			_box_lines(anchor.global_transform, AABB(Vector3.ONE * -0.14, Vector3.ONE * 0.28), UI.ACCENT)
+			continue
 		var body := scene.body_of(id)
 		if body == null:
 			continue
@@ -419,12 +420,23 @@ func pick(mouse: Vector2, additive: bool, exact: bool) -> void:
 		id = PlaceScene.id_of(hit.collider)
 	# 3D text has no body: pick it by its position on screen.
 	var ws := doc.tree.service("Workspace")
+	var closest_anchor := ""
+	var anchor_distance := 11.0
 	for t in doc.tree.descendants(ws):
 		if doc.tree.cls(t) == "Text3D":
 			var p: Vector3 = doc.tree.prop(t, "Position")
 			if not cam.is_position_behind(p) and _screen(p).distance_to(mouse) < 36.0:
 				if id == "" or cam.global_position.distance_to(p) < cam.global_position.distance_to(hit.position):
 					id = t
+		elif exact:
+			var anchor := scene.attachment_node(t)
+			if anchor and not cam.is_position_behind(anchor.global_position):
+				var distance := _screen(anchor.global_position).distance_to(mouse)
+				if distance < anchor_distance:
+					anchor_distance = distance
+					closest_anchor = t
+	if closest_anchor != "":
+		id = closest_anchor
 	# Clicking a part of a model selects the model (Alt picks the part itself).
 	if id != "" and not exact:
 		var cur := doc.tree.parent_of(id)
@@ -441,18 +453,43 @@ func pick(mouse: Vector2, additive: bool, exact: bool) -> void:
 
 func focus_selection() -> void:
 	var ids := _movables()
-	if ids.is_empty():
+	for id in doc.selection:
+		if scene.attachment_node(id):
+			ids.append(id)
+	var frame := vp.get_visible_rect().size
+	if ids.is_empty() or frame.x <= 0.0 or frame.y <= 0.0:
 		return
-	var pivot := _pivot(ids)
-	var radius := 4.0
-	for id in ids:
-		var s: Variant = doc.tree.prop(id, "Size")
-		if s is Vector3:
-			radius = maxf(radius, s.length())
-	cam.global_position = pivot - cam.global_basis.z * -1.0 * radius * 1.6
-	cam.look_at(pivot)
-	_yaw = cam.rotation.y
-	_pitch = cam.rotation.x
+	var basis := cam.global_basis
+	var to_view := Transform3D(basis.transposed(), Vector3.ZERO)
+	var bounds := _bounds_in_view(ids[0], to_view)
+	for i in range(1, ids.size()):
+		bounds = bounds.merge(_bounds_in_view(ids[i], to_view))
+	var aspect := frame.x / frame.y
+	var fov_tan := tan(deg_to_rad(cam.fov) * 0.5)
+	var horizontal := fov_tan * aspect if cam.keep_aspect == Camera3D.KEEP_HEIGHT else fov_tan
+	var vertical := fov_tan if cam.keep_aspect == Camera3D.KEEP_HEIGHT else fov_tan / aspect
+	var half := bounds.size * 0.5
+	var distance := half.z + maxf(2.0, 1.15 * maxf(half.x / horizontal, half.y / vertical))
+	cam.far = maxf(DEFAULT_CAMERA_FAR, distance + half.z + 1.0)
+	cam.global_position = basis * (bounds.get_center() + Vector3.BACK * distance)
+	cam.reset_physics_interpolation()
+
+
+func _bounds_in_view(id: String, to_view: Transform3D) -> AABB:
+	var anchor := scene.attachment_node(id)
+	if anchor:
+		return to_view * AABB(anchor.global_position - Vector3.ONE * 0.35, Vector3.ONE * 0.7)
+	var mesh := scene.mesh_of(id)
+	if mesh != null and mesh.mesh != null:
+		return (to_view * mesh.global_transform) * mesh.mesh.get_aabb()
+	var bounds := to_view * doc.position_bounds(id)
+	var avatar := scene.avatar_for(id)
+	if avatar != null:
+		for node in avatar.find_children("*", "MeshInstance3D", true, false):
+			var part := node as MeshInstance3D
+			if part.mesh != null and part.is_visible_in_tree():
+				bounds = bounds.merge((to_view * part.global_transform) * part.mesh.get_aabb())
+	return bounds
 
 
 ## Where to put a newly inserted object: what the view's center looks at, or in front.

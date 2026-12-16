@@ -5,6 +5,7 @@ extends VBoxContainer
 ## Melly, name it, set a price (free or pieces) and publish. Making one costs 10 pieces
 ## or 100 orbs.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
 const TEMPLATE := preload("res://assets/clothing_template.png")
 
 var communities: Array = []  # [{id, name}] you may make things for
@@ -15,11 +16,11 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 12)
 	var head := UI.hbox(12)
-	var info := UI.label(L.t("cl_sub"), 16, UI.MUTED)
+	var info := UI.label(L.t("cl_sub"), 16, Chrome.MUTED)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(info)
-	var make := UI.button("+ " + L.t("cl_new"), "primary", 48)
+	var make := Chrome.button("+ " + L.t("cl_new"), "primary", 36)
 	make.pressed.connect(func(): _editor({}))
 	head.add_child(make)
 	add_child(head)
@@ -41,8 +42,8 @@ func refresh() -> void:
 		_list.add_child(Loading.error_block(r.message, refresh))
 		return
 	if r.data.items.is_empty():
-		var empty := UI.card(26, Color(UI.CARD, 0.6), 20)
-		var l := UI.label(L.t("cl_none"), 18, UI.MUTED)
+		var empty := Chrome.card(12, Chrome.RAIL)
+		var l := UI.label(L.t("cl_none"), 18, Chrome.MUTED)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(l)
@@ -52,26 +53,25 @@ func refresh() -> void:
 
 
 func _row(it: Dictionary) -> Control:
-	var c := UI.card(12, UI.CARD, 20)
-	var h := UI.hbox(14)
+	var c := Chrome.card(9)
+	var h := UI.hbox(10)
 	c.add_child(h)
 	h.add_child(_thumb(str(it.image), 72))
 	var v := UI.vbox(2)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(UI.label(str(it.name), 20, UI.TEXT, "black"))
+	v.add_child(Chrome.prose(str(it.name), 17, Chrome.TEXT, "black"))
 	var price := int(it.get("price", 0))
 	var meta := "%s · %s" % [L.t("cl_free") if price == 0 else "%d %s" % [price, L.t("eco_pieces")], L.t("cl_sales", [int(it.get("sales", 0))])]
 	if it.get("community") is Dictionary:
 		meta += " · " + str(it.community.name)
-	v.add_child(UI.label(meta, 15, UI.MUTED))
-	var edit := UI.button(L.t("edit"), "ghost", 44)
+	v.add_child(Chrome.prose(meta, 14))
+	var edit := Chrome.button(L.t("edit"), "ghost", 36)
 	edit.pressed.connect(func(): _editor(it))
 	h.add_child(edit)
-	var del := UI.button("🗑", "ghost", 44)
-	del.custom_minimum_size.x = 48
+	var del := Chrome.button(L.t("delete"), "flat")
 	del.pressed.connect(func():
-		if not await UI.confirm(self, L.t("cl_delete_q", [it.name]), L.t("cl_delete_text"), L.t("delete"), true):
+		if not await Chrome.confirm(self, L.t("cl_delete_q", [it.name]), L.t("cl_delete_text"), L.t("delete"), true):
 			return
 		var r := await Api.request("DELETE", "/api/studio/clothing/%d" % int(it.id))
 		if r.ok:
@@ -96,12 +96,14 @@ static func _thumb(url: String, h: float, tex: Texture2D = null) -> Control:
 	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(pic)
+	var image_ref: WeakRef = weakref(pic)
 	var put := func(t: Texture2D):
-		if t and is_instance_valid(pic):
+		var target: TextureRect = image_ref.get_ref()
+		if t and target:
 			var at := AtlasTexture.new()
 			at.atlas = t
 			at.region = front
-			pic.texture = at
+			target.texture = at
 	if tex:
 		put.call(tex)
 	elif url != "":
@@ -120,19 +122,19 @@ func _editor(it: Dictionary) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 	var margin := MarginContainer.new()
-	margin.theme = UI.theme
+	margin.theme = Chrome.theme()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12 if UI.is_compact() else 40)
 	layer.add_child(margin)
-	var card := UI.card(20, UI.CARD, 24)
+	var card := Chrome.card(14, Chrome.PANEL)
 	margin.add_child(card)
 	var row := UI.hbox(18)
 	card.add_child(row)
 	var close := func(): layer.queue_free()
 
 	# Left: the Melly wearing it.
-	var stage_card := UI.card(0, Color(UI.BG_2, 0.8), 20)
+	var stage_card := Chrome.card(0, Color(Chrome.RAIL, 0.8))
 	stage_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_card.size_flags_stretch_ratio = 0.8
 	row.add_child(stage_card)
@@ -150,23 +152,25 @@ func _editor(it: Dictionary) -> void:
 	var v := UI.vbox(12)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(v)
-	v.add_child(UI.label(L.t("cl_edit") if editing else L.t("cl_new"), 28, UI.TEXT, "black"))
+	v.add_child(UI.label(L.t("cl_edit") if editing else L.t("cl_new"), 28, Chrome.TEXT, "black"))
 	var state := {"image": PackedByteArray(), "tex": null}
 	if editing:
+		var stage_ref: WeakRef = weakref(stage)
 		AssetCache.fetch(str(it.image), func(t: Texture2D):
-			if t and is_instance_valid(stage):
-				stage.avatar.set_extra_clothes([t]))
+			var target: AvatarStage = stage_ref.get_ref()
+			if t and target:
+				target.avatar.set_extra_clothes([t]))
 
-	var step1 := UI.label(L.t("cl_step1"), 16, UI.MUTED)
+	var step1 := UI.label(L.t("cl_step1"), 16, Chrome.MUTED)
 	step1.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(step1)
-	var tpl := UI.button(L.t("cl_template"), "ghost", 44)
+	var tpl := Chrome.button(L.t("cl_template"), "ghost", 36)
 	tpl.pressed.connect(func():
 		StudioFiles.save_file("meltiew_shirt_template.png", ["*.png"], TEMPLATE.get_image().save_png_to_buffer(), func(path: String):
 			UI.toast(L.t("cl_template_saved", [path]), "ok")))
 	v.add_child(tpl)
 	var pick_row := UI.hbox(10)
-	var pick := UI.button(L.t("cl_pick"), "primary", 44)
+	var pick := Chrome.button(L.t("cl_pick"), "primary", 36)
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pick_row.add_child(pick)
 	var thumb_box := UI.hbox(0)  # the picked picture's front, once there is one
@@ -191,23 +195,23 @@ func _editor(it: Dictionary) -> void:
 				ch.queue_free()
 			thumb_box.add_child(_thumb("", 44, tex))))
 
-	v.add_child(UI.label(L.t("cl_name"), 16, UI.MUTED, "bold"))
-	var name := UI.input(L.t("cl_name_hint"))
+	v.add_child(UI.label(L.t("cl_name"), 16, Chrome.MUTED, "bold"))
+	var name := Chrome.field(L.t("cl_name_hint"))
 	name.max_length = 40
 	name.text = str(it.get("name", ""))
 	v.add_child(name)
-	var desc := UI.input(L.t("cl_desc_hint"))
+	var desc := Chrome.field(L.t("cl_desc_hint"))
 	desc.max_length = 300
 	desc.text = str(it.get("description", ""))
 	v.add_child(desc)
-	v.add_child(UI.label(L.t("cl_price"), 16, UI.MUTED, "bold"))
+	v.add_child(UI.label(L.t("cl_price"), 16, Chrome.MUTED, "bold"))
 	var price := SpinBox.new()
 	price.min_value = 0
 	price.max_value = 100000
 	price.step = 1
 	price.value = int(it.get("price", 0))
 	price.suffix = L.t("eco_pieces")
-	var price_hint := UI.label(L.t("cl_price_hint"), 14, UI.MUTED)
+	var price_hint := UI.label(L.t("cl_price_hint"), 14, Chrome.MUTED)
 	price_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(price)
 	v.add_child(price_hint)
@@ -215,19 +219,19 @@ func _editor(it: Dictionary) -> void:
 	var owner := OptionButton.new()
 	var pay := {"currency": "pieces"}
 	if not editing:
-		v.add_child(UI.label(L.t("cl_owner"), 16, UI.MUTED, "bold"))
+		v.add_child(UI.label(L.t("cl_owner"), 16, Chrome.MUTED, "bold"))
 		owner.add_item(L.t("cl_owner_me"), 0)
 		owner.set_item_metadata(0, null)
 		for cm in communities:
 			owner.add_item(str(cm.get("name", "")), owner.item_count)
 			owner.set_item_metadata(owner.item_count - 1, int(cm.id))
 		v.add_child(owner)
-		v.add_child(UI.label(L.t("cl_pay"), 16, UI.MUTED, "bold"))
+		v.add_child(UI.label(L.t("cl_pay"), 16, Chrome.MUTED, "bold"))
 		var chips := UI.hbox(8)
-		var b1 := UI.button("10 " + L.t("eco_pieces"), "flat", 42)
-		var b2 := UI.button("100 " + L.t("eco_orbs"), "flat", 42)
+		var b1 := Chrome.button("10 " + L.t("eco_pieces"), "flat", 36)
+		var b2 := Chrome.button("100 " + L.t("eco_orbs"), "flat", 36)
 		for b in [b1, b2]:
-			b.theme_type_variation = "ChipButton"
+			b.theme_type_variation = "TabButton"
 			b.toggle_mode = true
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			chips.add_child(b)
@@ -243,11 +247,11 @@ func _editor(it: Dictionary) -> void:
 		v.add_child(chips)
 
 	var buttons := UI.hbox(10)
-	var cancel := UI.button(L.t("cancel"), "ghost", 50)
+	var cancel := Chrome.button(L.t("cancel"), "ghost", 36)
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(close)
 	buttons.add_child(cancel)
-	var go := UI.button(L.t("save") if editing else L.t("cl_publish"), "primary", 50)
+	var go := Chrome.button(L.t("save") if editing else L.t("cl_publish"), "primary", 36)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(go)
 	v.add_child(buttons)

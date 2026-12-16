@@ -27,6 +27,9 @@ static func fetch(ref: String, done: Callable) -> void:
 	if _textures.has(ref):
 		done.call(_textures[ref])
 		return
+	if Api.offline:
+		done.call(null)
+		return
 	if _waiting.has(ref):
 		_waiting[ref].append(done)
 		return

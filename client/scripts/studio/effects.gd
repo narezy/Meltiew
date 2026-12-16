@@ -24,6 +24,9 @@ func has(id: String) -> bool:
 
 
 func add(id: String) -> void:
+	var host := tree.parent_of(id)
+	if has(id) or (tree.cls(host) == "Attachment" and scene.attachment_node(host) == null):
+		return
 	match tree.cls(id):
 		"ParticleEmitter":
 			var p := CPUParticles3D.new()
@@ -133,14 +136,15 @@ func _style_emitter(id: String) -> void:
 	g.set_color(1, c1)
 	p.color_ramp = g
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINT
-	match str(t.prop(id, "Shape")):
-		"Box":
-			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-			p.emission_box_extents = _host_size(id) / 2.0
-		"Sphere":
-			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-			var sz := _host_size(id)
-			p.emission_sphere_radius = maxf(sz.x, maxf(sz.y, sz.z)) / 2.0
+	if t.cls(t.parent_of(id)) != "Attachment":
+		match str(t.prop(id, "Shape")):
+			"Box":
+				p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+				p.emission_box_extents = _host_size(id) / 2.0
+			"Sphere":
+				p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+				var sz := _host_size(id)
+				p.emission_sphere_radius = maxf(sz.x, maxf(sz.y, sz.z)) / 2.0
 	(p.mesh as QuadMesh).material = _material(id, false)
 
 
@@ -204,6 +208,8 @@ func _step_trail(id: String, now: float, cam: Camera3D) -> void:
 ## Where an effect sits: its Part, a character's or Rig's Melly, or the first part of a Model.
 func _host_transform(id: String) -> Transform3D:
 	var host := tree.parent_of(id)
+	if tree.cls(host) == "Attachment":
+		return scene.attachment_transform(host)
 	var av: Node = scene.avatar_for(host)
 	if av and av is Node3D:
 		return Transform3D((av as Node3D).global_transform.basis.orthonormalized(), (av as Node3D).global_position + Vector3(0, 1.3, 0))

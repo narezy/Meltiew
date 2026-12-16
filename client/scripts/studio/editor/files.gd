@@ -16,21 +16,34 @@ static func save_file(default_name: String, filters: Array, data: PackedByteArra
 	_dialog(true, default_name, filters, func(path: String):
 		if path == "":
 			return
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		if f:
-			f.store_buffer(data)
-			f.close()
+		var err := _write_file(path, data)
+		if err != OK:
+			UI.toast(L.t("st_save_file_failed", [path, error_string(err)]), "error")
+			return
 		if done.is_valid():
 			done.call(path))
+
+
+static func _write_file(path: String, data: PackedByteArray) -> Error:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		return FileAccess.get_open_error()
+	var err := OK if file.store_buffer(data) else ERR_FILE_CANT_WRITE
+	file.flush()
+	if err == OK:
+		err = file.get_error()
+	file.close()
+	return err
 
 
 static func _dialog(saving: bool, default_name: String, filters: Array, done: Callable) -> void:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if saving else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE
-		DisplayServer.file_dialog_show("", OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS), default_name, false, mode, PackedStringArray(filters),
+		var err := DisplayServer.file_dialog_show("", OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS), default_name, false, mode, PackedStringArray(filters),
 			func(ok: bool, paths: PackedStringArray, _filter: int):
 				done.call(paths[0] if ok and not paths.is_empty() else ""))
-		return
+		if err == OK:
+			return
 	var fd := FileDialog.new()
 	fd.access = FileDialog.ACCESS_FILESYSTEM
 	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if saving else FileDialog.FILE_MODE_OPEN_FILE

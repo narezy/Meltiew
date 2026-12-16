@@ -77,14 +77,16 @@ func _run() -> void:
 		var key := "%s@%d" % [id, Accessories.version]
 		if not _cache.has(key):
 			_cache[key] = await _render(id)
-		(item[1] as Callable).call(_cache[key])
+		var done: Callable = item[1]
+		if done.is_valid():
+			done.call(_cache[key])
 	_busy = false
 
 
 func _render(id: String) -> Texture2D:
 	for c in _holder.get_children():
 		c.queue_free()
-	var node := Accessories.build(id)
+	var node := Accessories.build(id, false)
 	if node == null:
 		return null
 	# Frozen: animations would move it while we frame it.

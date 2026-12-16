@@ -2,6 +2,8 @@ class_name MessagesPage
 extends HBoxContainer
 ## Direct messages outside the game: conversation list (chats / requests) and a chat pane.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+
 ## Set before adding to open a conversation with this user right away.
 var open_user: Dictionary = {}
 
@@ -16,15 +18,20 @@ var _scroll: ScrollContainer
 var _last_id := 0
 var _input: LineEdit
 var _poll: Timer
+var _thread_loading := false
+var _thread_revision := 0
+var _list_loading := false
+var _list_needs_refresh := false
+var _sending := {}
 
 
 func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 18)
+	add_theme_constant_override("separation", 12)
 
-	var left := UI.vbox(12)
-	left.custom_minimum_size.x = 280 if get_viewport_rect().size.x < 1120.0 else 330
+	var left := UI.vbox(9)
+	left.custom_minimum_size.x = 240
 	add_child(left)
 	var menu: Node = get_meta("menu") if has_meta("menu") else null
 	if menu and menu.has_method("section_switch"):
@@ -33,8 +40,7 @@ func _ready() -> void:
 		left.add_child(UI.label(L.t("messages"), 34, UI.TEXT, "black"))
 	var tabs := UI.hbox(8)
 	for t in [["chats", L.t("chats")], ["requests", L.t("dm_requests")]]:
-		var b := UI.button(t[1], "flat", 44)
-		b.theme_type_variation = "ChipButton"
+		var b := Chrome.button(t[1], "tab")
 		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 16)
@@ -52,7 +58,7 @@ func _ready() -> void:
 	ls.add_child(_list)
 	left.add_child(ls)
 
-	var right := UI.card(18, UI.CARD, 24)
+	var right := Chrome.card(12)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(right)
@@ -81,7 +87,7 @@ func refresh() -> void:
 
 
 func _tick() -> void:
-	_load_list()
+	_load_list(false)
 	if not _current.is_empty():
 		_load_messages(false)
 
@@ -89,15 +95,25 @@ func _tick() -> void:
 var _list_loaded := false
 
 
-func _load_list() -> void:
+func _load_list(schedule_if_busy := true) -> void:
+	if _list_loading:
+		_list_needs_refresh = _list_needs_refresh or schedule_if_busy
+		return
+	_list_loading = true
 	var r := await Api.request("GET", "/api/dm")
+	_list_loading = false
 	if not is_inside_tree():
 		return
+	if _list_needs_refresh:
+		_list_needs_refresh = false
+		_load_list.call_deferred(false)
 	if not r.ok:
 		if not _list_loaded:
 			for c in _list.get_children():
 				c.queue_free()
 			_list.add_child(Loading.error_block(r.message, _load_list))
+		return
+	if _list_loaded and _conversations == r.data.conversations:
 		return
 	_list_loaded = true
 	_conversations = r.data.conversations
@@ -110,6 +126,7 @@ func _render_list() -> void:
 	for k in _tabs:
 		_tabs[k].button_pressed = k == _tab
 	for c in _list.get_children():
+		_list.remove_child(c)
 		c.queue_free()
 	var items := _conversations.filter(func(c): return (c.state == "incoming") == (_tab == "requests"))
 	if items.is_empty():
@@ -120,44 +137,56 @@ func _render_list() -> void:
 	for conv in items:
 		var u: Dictionary = conv.user
 		var on: bool = not _current.is_empty() and int(_current.get("id", -1)) == int(u.id)
-		var c := UI.card(12, UI.CARD_2 if on else UI.CARD, 18)
-		var row := UI.hbox(10)
+		var c := Chrome.card(8, Chrome.SELECTED if on else Chrome.PANEL)
+		var row := UI.hbox(7)
 		c.add_child(row)
-		row.add_child(UI.avatar_badge(u, 46))
+		row.add_child(UI.avatar_badge(u, 36))
 		var col := UI.vbox(2)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(UI.name_row(u, 17))
+		col.add_child(_name(u, 16))
 		var last: Dictionary = conv.last
 		var prev := UI.label((L.t("you_prefix") if last.from_me else "") + str(last.body), 14, UI.MUTED)
 		prev.clip_text = true
 		prev.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		prev.custom_minimum_size.x = 150
 		col.add_child(prev)
 		row.add_child(col)
 		if int(conv.unread) > 0:
-			var badge := UI.label(str(int(conv.unread)), 14, UI.INK, "black")
-			var sb := StyleBoxFlat.new()
-			sb.bg_color = UI.PINK
-			sb.set_corner_radius_all(11)
-			sb.content_margin_left = 8
-			sb.content_margin_right = 8
+			var badge := Chrome.label(str(int(conv.unread)), 13, Chrome.TEXT, "bold")
+			var sb := Chrome.box(Chrome.RAISED, 5, 6, 0)
 			badge.add_theme_stylebox_override("normal", sb)
 			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(badge)
-		UI.on_tap(c, func(): _open(u))
+		Chrome.tap(c, func(): _open(u), str(u.display_name))
 		_list.add_child(c)
 
 
-func _empty_pane() -> void:
+func _name(u: Dictionary, px: int) -> Control:
+	var row := UI.name_row(u, px, Chrome.TEXT)
+	var label_ := UI.nickname_label(row)
+	label_.clip_text = true
+	label_.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return row
+
+
+func _clear_pane() -> void:
+	_input = null
+	_scroll = null
+	_messages_box = null
 	for c in _pane.get_children():
+		_pane.remove_child(c)
 		c.queue_free()
+
+
+func _empty_pane() -> void:
+	_clear_pane()
 	var center := CenterContainer.new()
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var v := UI.vbox(10)
-	var icon := Icon.make("chat", 56, UI.LINE)
+	var icon := Icon.make("chat", 32, Chrome.MUTED)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(icon)
-	var l := UI.label(L.t("pick_chat"), 18, UI.MUTED)
+	var l := Chrome.prose(L.t("pick_chat"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	center.add_child(v)
@@ -165,19 +194,34 @@ func _empty_pane() -> void:
 
 
 func _open(u: Dictionary) -> void:
+	_thread_revision += 1
+	_thread_loading = false
 	_current = u
 	_last_id = 0
 	_render_list()
-	for c in _pane.get_children():
-		c.queue_free()
-	_pane.add_child(Loading.block())
+	_clear_pane()
+	_pane.add_child(Loading.block("", 26))
 	await _load_messages(true)
 
 
 func _load_messages(full: bool) -> void:
+	if _thread_loading or _current.is_empty() or (not full and not is_instance_valid(_messages_box)):
+		return
+	_thread_loading = true
+	var revision := _thread_revision
 	var uid := int(_current.get("id", 0))
 	var r := await Api.request("GET", "/api/dm/%d?after=%d" % [uid, 0 if full else _last_id])
-	if not is_inside_tree() or not r.ok or int(_current.get("id", -1)) != uid:
+	if not is_inside_tree() or revision != _thread_revision or int(_current.get("id", -1)) != uid:
+		return
+	_thread_loading = false
+	if not r.ok:
+		if full:
+			_clear_pane()
+			_pane.add_child(_note(r.message))
+			var retry := Chrome.button(L.t("retry"))
+			retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			retry.pressed.connect(func(): _open(_current))
+			_pane.add_child(retry)
 		return
 	if full:
 		_build_pane(r.data)
@@ -187,22 +231,22 @@ func _load_messages(full: bool) -> void:
 			_last_id = int(m.id)
 	if full or r.data.messages.size() > 0:
 		await get_tree().process_frame
-		_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+		if revision == _thread_revision and is_instance_valid(_scroll) and _scroll.is_inside_tree():
+			_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 
 
 func _build_pane(data: Dictionary) -> void:
-	for c in _pane.get_children():
-		c.queue_free()
+	_clear_pane()
 	var u: Dictionary = data.user
 	var head := UI.hbox(12)
 	head.add_child(UI.avatar_badge(u, 48))
 	var col := UI.vbox(0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_child(UI.name_row(u, 20))
+	col.add_child(_name(u, 18))
 	var st := FriendsPage.status_text(u)
 	col.add_child(UI.label(st[0], 14, st[1]))
 	head.add_child(col)
-	var prof := UI.button(L.t("profile"), "ghost", 42)
+	var prof := Chrome.button(L.t("profile"))
 	prof.add_theme_font_size_override("font_size", 16)
 	prof.pressed.connect(func(): _menu().show_profile(str(u.username)))
 	head.add_child(prof)
@@ -223,19 +267,33 @@ func _build_pane(data: Dictionary) -> void:
 		var box := UI.vbox(8)
 		box.add_child(_note(L.t("dm_request_from", [u.display_name])))
 		var row := UI.hbox(10)
-		var no := UI.button(L.t("decline"), "ghost", 50)
+		var no := Chrome.button(L.t("decline"))
 		no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		no.pressed.connect(func():
-			await Api.request("POST", "/api/dm/%d/decline" % int(u.id))
-			_current = {}
-			_empty_pane()
+			var r := await Api.request("POST", "/api/dm/%d/decline" % int(u.id))
+			if not is_inside_tree():
+				return
+			if not r.ok:
+				UI.toast(r.message, "error")
+				return
+			if _current.get("id") == u.id:
+				_thread_revision += 1
+				_thread_loading = false
+				_current = {}
+				_empty_pane()
 			_load_list())
-		var yes := UI.button(L.t("accept"), "mint", 50)
+		var yes := Chrome.button(L.t("accept"), "primary")
 		yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		yes.pressed.connect(func():
-			await Api.request("POST", "/api/dm/%d/accept" % int(u.id))
+			var r := await Api.request("POST", "/api/dm/%d/accept" % int(u.id))
+			if not is_inside_tree():
+				return
+			if not r.ok:
+				UI.toast(r.message, "error")
+				return
 			Sfx.play("pop")
-			_open(u)
+			if _current.get("id") == u.id:
+				_open(u)
 			_load_list())
 		row.add_child(no)
 		row.add_child(yes)
@@ -247,24 +305,19 @@ func _build_pane(data: Dictionary) -> void:
 		if state == "none":
 			_pane.add_child(_note(L.t("dm_first_message")))
 		var row := UI.hbox(10)
-		_input = UI.input(L.t("type_message"))
+		_input = Chrome.field(L.t("type_message"))
 		_input.max_length = 500
 		_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_input.text_submitted.connect(func(_t): _send())
 		row.add_child(_input)
-		var send := UI.button("", "primary", 56)
-		send.custom_minimum_size.x = 64
-		var ic := Icon.make("send", 24, UI.INK)
-		ic.position = Vector2(20, 16)
-		send.add_child(ic)
+		var send := Chrome.icon_button("send", L.t("send"), "primary")
 		send.pressed.connect(_send)
 		row.add_child(send)
 		_pane.add_child(row)
 
 
 func _note(text: String) -> Control:
-	var l := UI.label(text, 16, UI.MUTED)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var l := Chrome.prose(text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 
@@ -273,19 +326,10 @@ func _add_bubble(m: Dictionary) -> void:
 	var row := UI.hbox(0)
 	var bubble := PanelContainer.new()
 	bubble.mouse_filter = Control.MOUSE_FILTER_PASS
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UI.ACCENT if m.from_me else UI.CARD_2
-	sb.set_corner_radius_all(16)
-	sb.corner_radius_bottom_right = 4 if m.from_me else 16
-	sb.corner_radius_bottom_left = 16 if m.from_me else 4
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 9
-	sb.content_margin_bottom = 9
+	var sb := Chrome.box(Chrome.SELECTED if m.from_me else Chrome.RAIL, 6, 9, 6)
 	bubble.add_theme_stylebox_override("panel", sb)
-	var l := UI.label(str(m.body), 17, UI.INK if m.from_me else UI.TEXT)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = mini(420, 20 + str(m.body).length() * 10)
+	var l := Chrome.prose(str(m.body), 15, Chrome.TEXT)
+	l.custom_minimum_size.x = minf(clampf(_messages_box.size.x * 0.62, 120.0, 360.0), 24.0 + str(m.body).length() * 8.0)
 	bubble.add_child(l)
 	if m.from_me:
 		row.add_child(UI.spacer())
@@ -294,23 +338,31 @@ func _add_bubble(m: Dictionary) -> void:
 
 
 func _send() -> void:
-	if _input == null:
+	if not is_instance_valid(_input):
 		return
 	var text := _input.text.strip_edges()
-	if text == "":
-		return
-	_input.text = ""
 	var uid := int(_current.get("id", 0))
+	if text.is_empty() or uid == 0 or _sending.has(uid):
+		return
+	var composer := _input
+	var revision := _thread_revision
+	_sending[uid] = true
+	composer.clear()
 	var r := await Api.request("POST", "/api/dm/%d" % uid, {"text": text})
+	_sending.erase(uid)
 	if not is_inside_tree():
 		return
+	var same_thread := revision == _thread_revision and is_instance_valid(composer) and composer == _input
 	if not r.ok:
+		if same_thread and composer.text.is_empty():
+			composer.text = text
+			composer.caret_column = text.length()
 		UI.toast(r.message, "error")
 		return
-	Sfx.play("pop", 1.3)
-	if str(r.data.state) != "open":
-		# First message to a stranger: the composer turns into "waiting".
-		_open(_current)
-	else:
-		_load_messages(false)
+	if same_thread:
+		Sfx.play("pop", 1.3)
+		if str(r.data.state) != "open":
+			_open(_current)
+		else:
+			_load_messages(false)
 	_load_list()

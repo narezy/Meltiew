@@ -91,7 +91,7 @@ function clothesOf(u) {
   }
 }
 
-function publicUser(u) {
+function publicUser(u, plus = false) {
   return {
     id: u.id,
     username: u.username,
@@ -101,6 +101,7 @@ function publicUser(u) {
     accessories: wornOf(u),
     clothes: clothesOf(u),
     role: u.role || 'user',
+    meltiew_plus: plus === true,
     face: u.face || ':D',
   };
 }
@@ -367,7 +368,7 @@ export class GameHub {
           const who = server.players.get(Number(op.to));
           if (!who) break;
           who.look = cleanLook(op.look);
-          who.user = withLook(publicUser(who.conn.user), who.look);
+          who.user = withLook(publicUser(who.conn.user, who.user.meltiew_plus), who.look);
           this.broadcast(server, { t: 'look', player: who.user });
           break;
         }
@@ -803,7 +804,7 @@ export class GameHub {
     });
     ws.on('close', () => this.leave(conn));
     ws.on('error', () => {});
-    conn.send({ t: 'hello', you: publicUser(user) });
+    conn.send({ t: 'hello', you: publicUser(user, this.plusExpiry(user.id) > 0) });
   }
 
   handle(conn, m) {
@@ -950,7 +951,9 @@ export class GameHub {
 
     const angle = Math.random() * Math.PI * 2;
     const spawn = [Math.cos(angle) * 2.2, 0.6, 15.5 + Math.sin(angle) * 1.2];
-    const player = { user: publicUser(conn.user), p: spawn, r: Math.PI, a: 'idle', hp: 100, dirty: true, conn, joinedAt: Date.now(), events: 0, spawn, guard: new MoveGuard(spawn), emotesAt: {}, vr: m.vr === true, hands: null };
+    const joinedAt = Date.now();
+    const plusUntil = this.plusExpiry(conn.user.id, joinedAt);
+    const player = { user: publicUser(conn.user, plusUntil > joinedAt), plusUntil, p: spawn, r: Math.PI, a: 'idle', hp: 100, dirty: true, conn, joinedAt, events: 0, spawn, guard: new MoveGuard(spawn), emotesAt: {}, vr: m.vr === true, hands: null };
     server.players.set(conn.user.id, player);
     server.emptySince = 0;
     conn.player = player;
@@ -972,6 +975,7 @@ export class GameHub {
       t: 'welcome',
       server: this.describe(server),
       you: conn.user.id,
+      meltiew_plus: player.user.meltiew_plus,
       chat: conn.rules.chat && server.chat !== false,
       emotes: server.emotes !== false,
       place,
@@ -989,12 +993,18 @@ export class GameHub {
     if (studio) {
       const look = { colors: player.user.colors, face: player.user.face, accessories: player.user.accessories };
       const join = tp ? { data: tp.data ?? null, from: tp.from } : null;
-      this.routeOps(server, server.vm.dispatch([{ e: 'player_add', userId: conn.user.id, name: conn.user.username, display: conn.user.display_name, lang: conn.lang, vr: player.vr, look, passes, pass_info: passInfo, badges, badge_info: badgeInfo, join }]));
+      this.routeOps(server, server.vm.dispatch([{ e: 'player_add', userId: conn.user.id, name: conn.user.username, display: conn.user.display_name, lang: conn.lang, vr: player.vr, meltiew_plus: player.user.meltiew_plus, look, passes, pass_info: passInfo, badges, badge_info: badgeInfo, join }]));
       this.flushPlace(server);
     }
     // Every place (the playground too) keeps visit history: stats and "recently played".
     // A visit is a new player, not every join.
-    if (!this.places || this.places.visit(game, conn.user.id) !== false) this.onJoin(game);
+    if (!this.places || this.places.visit(game, conn.user.id, joinedAt) !== false) this.onJoin(game);
+    try {
+      const dailyPieces = this.economy?.claimDailyPieces?.(conn.user.id, joinedAt);
+      if (dailyPieces?.delta > 0) conn.send({ t: 'wallet', wallet: this.economy.wallet(conn.user.id), daily_pieces: dailyPieces });
+    } catch (e) {
+      this.log(`daily pieces not granted on join: ${e.message}`);
+    }
     this.economy?.progress(conn.user.id, 'places', 1, game);
     this.log(`${conn.user.username} joined ${server.id} (${server.players.size}/${server.maxPlayers || MAX_PLAYERS})`);
   }
@@ -1143,7 +1153,7 @@ export class GameHub {
     if (conn.chatBurst > 6) return conn.send({ t: 'sys', k: 'slow' });
     if (!conn.rules.chat) return conn.send({ t: 'sys', k: 'no_chat' });
     if (conn.server.muted?.has(conn.user.id)) return conn.send({ t: 'sys', k: 'muted' });
-    const base = { t: 'chat', id: conn.user.id, name: conn.user.display_name };
+    const base = { t: 'chat', id: conn.user.id, name: conn.user.display_name, meltiew_plus: (conn.player?.plusUntil || 0) > now };
     // Staff get their badge next to the name, like on profiles.
     if (conn.user.role === 'owner' || conn.user.role === 'admin') base.role = conn.user.role;
     const raw = JSON.stringify({ ...base, m: text });
@@ -1266,14 +1276,32 @@ export class GameHub {
     this.byUser.get(userId)?.conn.send({ t: 'wallet', wallet });
   }
 
+  plusExpiry(userId, now = Date.now()) {
+    const expires = this.economy?.plusExpiry?.(userId, now);
+    return Number.isSafeInteger(expires) && expires > now ? expires : 0;
+  }
+
+  notifyMeltiewPlus(userId, now = Date.now()) {
+    const entry = this.byUser.get(userId);
+    if (!entry || entry.conn.player !== entry.player) return false;
+    const expires = this.plusExpiry(userId, now);
+    const active = expires > now;
+    entry.player.plusUntil = expires;
+    if (entry.player.user.meltiew_plus === active) return false;
+    entry.player.user = { ...entry.player.user, meltiew_plus: active };
+    if (entry.server.vm) entry.server.inbox.push({ e: 'player_plus', userId, active });
+    this.broadcast(entry.server, { t: 'look', player: entry.player.user });
+    return true;
+  }
+
   /** Pushes fresh profile data (colors, hat, name) to everyone who can see this user. */
   updateUser(user) {
     const entry = this.byUser.get(user.id);
     if (!entry) return;
     entry.conn.user = user;
     entry.conn.rules = chatRules(user.birthdate);
-    entry.player.user = withLook(publicUser(user), entry.player.look);
-    this.broadcast(entry.server, { t: 'look', player: entry.player.user });
+    entry.player.user = withLook(publicUser(user, entry.player.user.meltiew_plus), entry.player.look);
+    if (!this.notifyMeltiewPlus(user.id)) this.broadcast(entry.server, { t: 'look', player: entry.player.user });
   }
 
   /** Refreshes the live block list after the user blocks/unblocks someone. */
@@ -1430,6 +1458,9 @@ export class GameHub {
           this.log(`server ${server.id} closed (empty)`);
         }
         continue;
+      }
+      for (const player of server.players.values()) {
+        if (player.plusUntil > 0 && player.plusUntil <= now) this.notifyMeltiewPlus(player.user.id, now);
       }
       if (server.migrateAt && now >= server.migrateAt) this.migrate(server);
       if (server.vm) {

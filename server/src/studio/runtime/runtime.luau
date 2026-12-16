@@ -819,6 +819,7 @@ end
 -- Classes (from classes.json, shared with Studio and the renderers)
 ---------------------------------------------------------------------------
 local Methods = {} -- class name -> { method name -> function }
+local later = {}
 
 local function buildClasses(s)
 	schema = s
@@ -900,6 +901,12 @@ local function coerce(info, key, p, v)
 		if v ~= nil and not isInstance(v) then
 			error(string.format("%s.%s must be an Instance", info.name, key), 3)
 		end
+		if v ~= nil and p.ref_class then
+			local target = D[v]
+			if not target or target.destroyed or not target.class.isA[p.ref_class] then
+				error(string.format("%s.%s must be a live %s", info.name, key, p.ref_class), 3)
+			end
+		end
 		return v
 	elseif string.sub(t, 1, 5) == "enum:" then
 		local list = enums[string.sub(t, 6)] or {}
@@ -965,6 +972,9 @@ local function getSignal(inst, name)
 	if not s then
 		s = Signal.new(name)
 		d.signals[name] = s
+		if name == "DescendantAdded" or name == "DescendantRemoving" or name == "AncestryChanged" then
+			later.hierarchyEnabled = true
+		end
 	end
 	return s
 end
@@ -985,16 +995,13 @@ local function inScope(inst)
 	if not d then
 		return false
 	end
-	if role == "server" and (d.class.name == "Script") then
-		return false
-	end
 	local cur = inst
 	while cur do
 		local cd = D[cur]
 		if cur == DataModel then
 			return true
 		end
-		if role == "server" and cd.parent == DataModel and serverOnly[cd.class.name] then
+		if role == "server" and (cd.class.name == "Script" or (cd.parent == DataModel and serverOnly[cd.class.name])) then
 			return false
 		end
 		cur = cd.parent
@@ -1010,7 +1017,7 @@ local function wireProps(inst)
 		local p = d.class.props[k]
 		if p and not (p.type == "source" and d.class.name == "Script") then
 			local def = defaultOf(d.class, k)
-			if v ~= def and v ~= nil then
+			if v ~= def and v ~= nil and (not p.ref_class or inScope(v)) then
 				out[k] = encodeValue(v)
 			end
 		end
@@ -1034,7 +1041,11 @@ end
 local function emitSet(inst, key, value)
 	local d = D[inst]
 	local idx = setIndex[d.id] and setIndex[d.id][key]
-	local v = encodeValue(value)
+	local spec = d.class.props[key]
+	local v
+	if not (spec and spec.ref_class) or inScope(value) then
+		v = encodeValue(value)
+	end
 	if idx then
 		ops[idx].v = v
 		return
@@ -1059,8 +1070,13 @@ local propHooks = {} -- class name -> { prop -> fn(inst) }
 -- already knows, like a player's own position).
 local function setProp(inst, key, value, silent)
 	local d = D[inst]
-	if d.props[key] == value then
+	local old = d.props[key]
+	if old == value then
 		return
+	end
+	local spec = d.class.props[key]
+	if spec and spec.ref_class then
+		later.trackTypedRef(inst, key, old, value)
 	end
 	d.props[key] = value
 	if (key == "Position" or key == "Rotation") and d.class.isA.BasePart then
@@ -1075,6 +1091,132 @@ local function setProp(inst, key, value, silent)
 	local hooks = propHooks[d.class.name]
 	if hooks and hooks[key] then
 		hooks[key](inst)
+	end
+end
+
+do
+	local targets, pending, awaiting = {}, {}, {}
+
+	local function unlink(index, target, owner, key)
+		local group = index[target]
+		local fields = group and group[owner]
+		if fields then
+			fields[key] = nil
+			if next(fields) == nil then
+				group[owner] = nil
+				if next(group) == nil then
+					index[target] = nil
+				end
+			end
+		end
+	end
+
+	local function link(index, target, owner, key)
+		local group = index[target] or {}
+		local fields = group[owner] or {}
+		fields[key] = true
+		group[owner] = fields
+		index[target] = group
+	end
+
+	function later.trackTypedRef(owner, key, old, value)
+		if old then
+			unlink(targets, old, owner, key)
+		end
+		if value then
+			link(targets, value, owner, key)
+		end
+	end
+
+	function later.dropPendingTyped(owner, key)
+		local fields = pending[owner]
+		local id = fields and fields[key]
+		if id then
+			unlink(awaiting, id, owner, key)
+			fields[key] = nil
+			if next(fields) == nil then
+				pending[owner] = nil
+			end
+		end
+	end
+
+	function later.applyWireTyped(owner, key, spec, raw, silent)
+		later.dropPendingTyped(owner, key)
+		local id = type(raw) == "table" and raw["$i"]
+		local target = type(id) == "string" and byId[id]
+		local data = target and D[target]
+		if data and data.class.isA[spec.ref_class] and not data.destroyed and inScope(target) then
+			setProp(owner, key, target, silent)
+			return
+		end
+		setProp(owner, key, nil, silent)
+		if type(id) == "string" and #id > 0 and #id <= 64 and not data then
+			local fields = pending[owner] or {}
+			fields[key] = id
+			pending[owner] = fields
+			link(awaiting, id, owner, key)
+		end
+	end
+
+	function later.resolveWireTyped(target)
+		local data = D[target]
+		local group = awaiting[data.id]
+		if not group then
+			return
+		end
+		for owner, fields in table.clone(group) do
+			local d = D[owner]
+			for key in table.clone(fields) do
+				if pending[owner] and pending[owner][key] == data.id then
+					later.dropPendingTyped(owner, key)
+					local spec = d and d.class.props[key]
+					if spec and spec.ref_class and not d.destroyed and data.class.isA[spec.ref_class] and inScope(target) then
+						setProp(owner, key, target)
+					end
+				end
+			end
+		end
+	end
+
+	function later.syncTypedSubtree(inst)
+		if next(targets) == nil and next(awaiting) == nil then
+			return
+		end
+		if inScope(inst) then
+			later.resolveWireTyped(inst)
+		end
+		for owner, fields in targets[inst] or {} do
+			if inScope(owner) then
+				for key in fields do
+					emitSet(owner, key, inst)
+				end
+			end
+		end
+		for _, child in table.clone(D[inst].children) do
+			later.syncTypedSubtree(child)
+		end
+	end
+
+	function later.clearTypedRefs(inst)
+		local d = D[inst]
+		for key in table.clone(pending[inst] or {}) do
+			later.dropPendingTyped(inst, key)
+		end
+		for key, value in d.props do
+			local spec = d.class.props[key]
+			if spec and spec.ref_class and value then
+				unlink(targets, value, inst, key)
+			end
+		end
+		for owner, fields in table.clone(targets[inst] or {}) do
+			local other = D[owner]
+			for key in table.clone(fields) do
+				if other and not other.destroyed and other.props[key] == inst then
+					setProp(owner, key, nil)
+				end
+			end
+		end
+		targets[inst] = nil
 	end
 end
 
@@ -1094,10 +1236,6 @@ local function isCharacter(m)
 	end
 	return false
 end
-
--- Filled in further down (they need the players): an Explosion going off, and putting a
--- new player on a team.
-local later = {}
 
 -- Random.new(seed): a random number generator of its own (the same seed, the same numbers).
 -- (In a block: the runtime's top level is out of room for more locals.)
@@ -1147,6 +1285,59 @@ end
 end
 
 
+do
+	function later.hierarchyTree(inst)
+		local out, stack = {}, { inst }
+		while #stack > 0 do
+			local node = table.remove(stack)
+			out[#out + 1] = node
+			local children = D[node].children
+			for i = #children, 1, -1 do
+				stack[#stack + 1] = children[i]
+			end
+		end
+		return out
+	end
+
+	function later.hierarchyLocked(inst)
+		if not later.hierarchyLockCount or later.hierarchyLockCount == 0 then
+			return false
+		end
+		for _, member in later.hierarchyTree(inst) do
+			if D[member].parentChanging then
+				return true
+			end
+		end
+		return false
+	end
+
+	function later.hierarchyRecipients(first, other, event)
+		local shared, listeners = {}, {}
+		while other do
+			shared[other] = true
+			other = D[other].parent
+		end
+		while first and not shared[first] do
+			local signal = D[first].signals[event]
+			if signal and (#signal._handlers > 0 or #signal._waiting > 0) then
+				listeners[#listeners + 1] = signal
+			end
+			first = D[first].parent
+		end
+		return listeners
+	end
+
+	function later.hierarchyFire(listeners, members)
+		for _, member in members do
+			if not D[member].destroyed then
+				for _, signal in listeners do
+					signal:_fire(member)
+				end
+			end
+		end
+	end
+end
+
 local function setParent(inst, parent)
 	local d = D[inst]
 	if d.destroyed then
@@ -1155,9 +1346,16 @@ local function setParent(inst, parent)
 	if parent == d.parent then
 		return
 	end
+	if d.parentChanging then
+		error("can't change ancestry during DescendantRemoving", 3)
+	end
 	if parent ~= nil then
-		if not isInstance(parent) then
-			error("Parent must be an Instance or nil", 3)
+		local target = D[parent]
+		if not isInstance(parent) or not target or target.destroyed then
+			error("Parent must be a live Instance or nil", 3)
+		end
+		if target.parentChanging then
+			error("can't change ancestry during DescendantRemoving", 3)
 		end
 		local cur = parent
 		while cur do
@@ -1169,6 +1367,30 @@ local function setParent(inst, parent)
 	end
 	local before = inScope(inst)
 	local old = d.parent
+	local moved
+	if later.hierarchyEnabled then
+		moved = later.hierarchyTree(inst)
+		for _, member in moved do
+			if D[member].parentChanging then
+				error("can't change ancestry during DescendantRemoving", 3)
+			end
+		end
+		local removing = later.hierarchyRecipients(old, parent, "DescendantRemoving")
+		if #removing > 0 then
+			for _, member in moved do
+				D[member].parentChanging = true
+			end
+			later.hierarchyLockCount = (later.hierarchyLockCount or 0) + 1
+			later.hierarchyFire(removing, moved)
+			later.hierarchyLockCount -= 1
+			for _, member in moved do
+				D[member].parentChanging = nil
+			end
+			if parent and D[parent].destroyed then
+				return
+			end
+		end
+	end
 	if old then
 		local list = D[old].children
 		for i, ch in list do
@@ -1190,13 +1412,25 @@ local function setParent(inst, parent)
 	elseif after and before then
 		emit({ o = "parent", id = d.id, parent = D[parent].id })
 	end
+	if before ~= after then
+		later.syncTypedSubtree(inst)
+	end
 	if old then
 		fireEvent(old, "ChildRemoved", inst)
 	end
 	if parent then
 		fireEvent(parent, "ChildAdded", inst)
 	end
-	fireEvent(inst, "AncestryChanged", inst, parent)
+	if moved then
+		later.hierarchyFire(later.hierarchyRecipients(parent, old, "DescendantAdded"), moved)
+		for _, member in moved do
+			if not D[member].destroyed then
+				fireEvent(member, "AncestryChanged", inst, parent)
+			end
+		end
+	else
+		fireEvent(inst, "AncestryChanged", inst, parent)
+	end
 	firePropChanged(inst, "Parent")
 	if parent and started then
 		startScriptsIn(inst)
@@ -1233,9 +1467,13 @@ end
 
 local function destroy(inst)
 	local d = D[inst]
-	if not d or d.destroyed then
+	if not d or d.destroyed or d.destroying then
 		return
 	end
+	if d.parentChanging or (later.hierarchyEnabled and later.hierarchyLocked(inst)) then
+		error("can't destroy an instance during DescendantRemoving", 3)
+	end
+	d.destroying = true
 	fireEvent(inst, "Destroying")
 	for i = #d.children, 1, -1 do
 		destroy(d.children[i])
@@ -1244,7 +1482,11 @@ local function destroy(inst)
 		setParent(inst, nil)
 	end
 	d.destroyed = true
+	later.clearTypedRefs(inst)
 	for _, s in d.signals do
+		s:_clear()
+	end
+	for _, s in d.attributeSignals or {} do
 		s:_clear()
 	end
 	byId[d.id] = nil
@@ -1254,20 +1496,39 @@ local function destroy(inst)
 end
 
 local function clone(inst)
-	local d = D[inst]
-	local copy = create(d.class.name)
-	local cd = D[copy]
-	cd.name = d.name
-	for k, v in d.props do
-		cd.props[k] = v
+	local copies, links = {}, {}
+	local function copyTree(original)
+		local d = D[original]
+		local copy = create(d.class.name)
+		copies[original] = copy
+		local cd = D[copy]
+		cd.name = d.name
+		cd.attributes = d.attributes and table.clone(d.attributes)
+		for k, v in d.props do
+			local spec = d.class.props[k]
+			if spec and spec.ref_class then
+				table.insert(links, { owner = copy, key = k, target = v, refClass = spec.ref_class })
+			else
+				cd.props[k] = v
+			end
+		end
+		if d.mesh then
+			cd.mesh = { v = table.clone(d.mesh.v), c = table.clone(d.mesh.c), t = table.clone(d.mesh.t) }
+		end
+		for _, ch in d.children do
+			local child = copyTree(ch)
+			D[child].parent = copy
+			table.insert(cd.children, child)
+		end
+		return copy
 	end
-	if d.mesh then
-		cd.mesh = { v = table.clone(d.mesh.v), c = table.clone(d.mesh.c), t = table.clone(d.mesh.t) }
-	end
-	for _, ch in d.children do
-		local c = clone(ch)
-		D[c].parent = copy
-		table.insert(cd.children, c)
+	local copy = copyTree(inst)
+	for _, ref in links do
+		local target = copies[ref.target] or ref.target
+		local d = D[target]
+		if d and not d.destroyed and d.class.isA[ref.refClass] then
+			setProp(ref.owner, ref.key, target, true)
+		end
 	end
 	return copy
 end
@@ -1361,7 +1622,11 @@ InstMT.__newindex = function(inst, key, value)
 		if p.readonly then
 			error(string.format("%s.%s can't be changed by scripts", d.class.name, key), 2)
 		end
-		setProp(inst, key, coerce(d.class, key, p, value))
+		local resolved = coerce(d.class, key, p, value)
+		if p.ref_class then
+			later.dropPendingTyped(inst, key)
+		end
+		setProp(inst, key, resolved)
 		return
 	end
 	-- Callbacks such as RemoteFunction.OnServerInvoke.
@@ -1385,6 +1650,24 @@ local function descendants(inst, out)
 		descendants(ch, out)
 	end
 	return out
+end
+
+do
+	function later.copyAttributeValue(value)
+		local mt = getmetatable(value)
+		if mt == V3mt then
+			return v3(value.X, value.Y, value.Z)
+		elseif mt == V2mt then
+			return v2(value.X, value.Y)
+		elseif mt == C3mt then
+			return c3(value.R, value.G, value.B)
+		elseif mt == Umt then
+			return udim(value.Scale, value.Offset)
+		elseif mt == U2mt then
+			return udim2(value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset)
+		end
+		return value
+	end
 end
 
 Methods.Instance = {
@@ -1527,13 +1810,40 @@ Methods.Instance = {
 	end,
 	SetAttribute = function(self, name, value)
 		local d = D[self]
+		local key = tostring(name)
 		d.attributes = d.attributes or {}
-		d.attributes[tostring(name)] = value
-		fireEvent(self, "Changed", tostring(name))
+		local old = d.attributes[key]
+		d.attributes[key] = later.copyAttributeValue(value)
+		fireEvent(self, "Changed", key)
+		if old ~= value then
+			fireEvent(self, "AttributeChanged", key)
+			local signal = d.attributeSignals and d.attributeSignals[key]
+			if signal then
+				signal:_fire()
+			end
+		end
 	end,
 	GetAttribute = function(self, name)
+		local attrs = D[self].attributes
+		return later.copyAttributeValue(attrs and attrs[tostring(name)])
+	end,
+	GetAttributes = function(self)
+		local out = {}
+		for key, value in D[self].attributes or {} do
+			out[key] = later.copyAttributeValue(value)
+		end
+		return out
+	end,
+	GetAttributeChangedSignal = function(self, name)
 		local d = D[self]
-		return d.attributes and d.attributes[tostring(name)]
+		local key = tostring(name)
+		d.attributeSignals = d.attributeSignals or {}
+		local signal = d.attributeSignals[key]
+		if not signal then
+			signal = Signal.new(key)
+			d.attributeSignals[key] = signal
+		end
+		return signal
 	end,
 }
 
@@ -2155,6 +2465,20 @@ Methods.Sound = {
 	end,
 }
 Methods.Model = {
+	TranslateBy = function(self, delta)
+		if not isV3(delta) or not (math.abs(delta.X) < math.huge and math.abs(delta.Y) < math.huge and math.abs(delta.Z) < math.huge) then
+			error("TranslateBy expects a finite Vector3", 2)
+		end
+		if delta.X == 0 and delta.Y == 0 and delta.Z == 0 then
+			return
+		end
+		for _, part in descendants(self, {}) do
+			local c = D[part].class
+			if c.isA.BasePart or c.name == "Text3D" or c.name == "Rig" or c.name == "ProceduralMesh" then
+				part.Position = D[part].props.Position + delta
+			end
+		end
+	end,
 	-- Moves every part of the model so that its center lands on `pos`.
 	MoveTo = function(self, pos)
 		local parts = {}
@@ -2889,6 +3213,22 @@ local function partBounds(part)
 		e[i] = math.abs(m[i * 3 - 2]) * h.X + math.abs(m[i * 3 - 1]) * h.Y + math.abs(m[i * 3]) * h.Z
 	end
 	return p.Position, v3(e[1], e[2], e[3])
+end
+
+Methods.Model.GetExtentsSize = function(self)
+	local minX, minY, minZ = math.huge, math.huge, math.huge
+	local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+	for _, part in descendants(self, {}) do
+		if D[part].class.isA.BasePart then
+			local p, h = partBounds(part)
+			minX, minY, minZ = math.min(minX, p.X - h.X), math.min(minY, p.Y - h.Y), math.min(minZ, p.Z - h.Z)
+			maxX, maxY, maxZ = math.max(maxX, p.X + h.X), math.max(maxY, p.Y + h.Y), math.max(maxZ, p.Z + h.Z)
+		end
+	end
+	if minX == math.huge then
+		return v3(0, 0, 0)
+	end
+	return v3(maxX - minX, maxY - minY, maxZ - minZ)
 end
 
 local function boxesTouch(c1, h1, c2, h2)
@@ -4054,12 +4394,22 @@ propHooks.LocalScript = propHooks.Script
 -- Building the tree from a place (.melt) and from the network
 ---------------------------------------------------------------------------
 -- Place instance JSON: { c = class, n = name, p = { props }, k = { children } }
-local function buildFromPlace(node, parent)
-	if type(node) ~= "table" or not classes[node.c] then
+local function buildFromPlace(node, parent, refs, skip)
+	if type(node) ~= "table" then
+		return nil
+	end
+	local isRoot = not skip and parent == nil and refs.count == 0 and node.c == "DataModel"
+	if not isRoot then
+		refs.count += 1
+	end
+	if skip or not classes[node.c] or (node.c == "DataModel" and not isRoot) then
+		for _, ch in node.k or {} do
+			buildFromPlace(ch, nil, refs, true)
+		end
 		return nil
 	end
 	local inst
-	if node.c == "DataModel" then
+	if isRoot then
 		inst = DataModel
 	elseif classes[node.c].raw.service and parent == DataModel then
 		inst = services[node.c] or create(node.c)
@@ -4067,11 +4417,20 @@ local function buildFromPlace(node, parent)
 	else
 		inst = create(node.c)
 	end
+	if not isRoot then
+		refs.instances[refs.count] = inst
+	end
 	local d = D[inst]
 	d.name = node.n or node.c
 	for k, v in node.p or {} do
 		local p = d.class.props[k]
-		if p then
+		if p and p.ref_class then
+			local marker = type(v) == "table" and next(v)
+			local index = marker == "$ref" and next(v, marker) == nil and v[marker]
+			if type(index) == "number" and index >= 1 and index <= 20000 and index % 1 == 0 then
+				table.insert(refs.links, { owner = inst, key = k, index = index, refClass = p.ref_class })
+			end
+		elseif p then
 			local ok, val = pcall(coerce, d.class, k, p, decodeValue(v))
 			if ok then
 				d.props[k] = val
@@ -4083,7 +4442,7 @@ local function buildFromPlace(node, parent)
 		table.insert(D[parent].children, inst)
 	end
 	for _, ch in node.k or {} do
-		buildFromPlace(ch, inst)
+		buildFromPlace(ch, inst, refs)
 	end
 	return inst
 end
@@ -4572,6 +4931,7 @@ function handlers.player_add(e)
 	d.props.UserId = tonumber(e.userId) or 0
 	d.props.Language = tostring(e.lang or "en")
 	d.props.VREnabled = e.vr == true
+	d.props.HasMeltiewPlus = role == "server" and e.meltiew_plus == true
 	d.joinData = type(e.join) == "table" and e.join or nil
 	setPassOwner(d.props.UserId, e.passes)
 	setPassInfo(e.pass_info)
@@ -4602,6 +4962,16 @@ function handlers.player_add(e)
 	end
 	loadCharacter(p)
 end
+function handlers.player_plus(e)
+	if role ~= "server" then
+		return
+	end
+	local player = playersByUser[tonumber(e.userId)]
+	if player then
+		setProp(player, "HasMeltiewPlus", e.active == true)
+	end
+end
+
 function handlers.player_remove(e)
 	local p = playersByUser[tonumber(e.userId)]
 	if not p then
@@ -5064,7 +5434,10 @@ function handlers.new(e)
 	local d = D[inst]
 	d.name = e.n or e.c
 	for k, v in e.p or {} do
-		if info.props[k] then
+		local spec = info.props[k]
+		if spec and spec.ref_class then
+			later.applyWireTyped(inst, k, spec, v, true)
+		elseif spec then
 			d.props[k] = decodeValue(v)
 		end
 	end
@@ -5089,8 +5462,13 @@ function handlers.set(e)
 	end
 	if e.k == "Name" then
 		inst.Name = e.v
-	elseif D[inst].class.props[e.k] then
-		setProp(inst, e.k, decodeValue(e.v))
+	else
+		local spec = D[inst].class.props[e.k]
+		if spec and spec.ref_class then
+			later.applyWireTyped(inst, e.k, spec, e.v)
+		elseif spec then
+			setProp(inst, e.k, decodeValue(e.v))
+		end
 	end
 end
 function handlers.del(e)
@@ -5152,7 +5530,15 @@ G.__init = hostCall(function(cfg)
 	later.clientJoin = cfg.join
 	if role == "server" then
 		if cfg.place and cfg.place.tree then
-			buildFromPlace(cfg.place.tree, nil)
+			local refs = { count = 0, instances = {}, links = {} }
+			buildFromPlace(cfg.place.tree, nil, refs)
+			for _, ref in refs.links do
+				local target = refs.instances[ref.index]
+				local d = target and D[target]
+				if d and d.class.isA[ref.refClass] then
+					setProp(ref.owner, ref.key, target, true)
+				end
+			end
 		end
 		ensureServices()
 	end

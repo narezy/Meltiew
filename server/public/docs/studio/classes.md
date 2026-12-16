@@ -16,9 +16,9 @@ Every object is an **Instance**, so everything listed under Instance works on al
 | Name | string | "Instance" |  |
 | Tags | string | "" |  |
 
-**Methods:** `FindFirstChild(name, recursive)`, `FindFirstChildOfClass(className)`, `FindFirstChildWhichIsA(className, recursive)`, `FindFirstAncestor(name)`, `FindFirstAncestorOfClass(className)`, `FindFirstAncestorWhichIsA(className)`, `WaitForChild(name, timeout)`, `GetChildren()`, `GetDescendants()`, `IsA(className)`, `IsDescendantOf(other)`, `IsAncestorOf(other)`, `GetFullName()`, `Destroy()`, `Remove()`, `Clone()`, `ClearAllChildren()`, `GetPropertyChangedSignal(prop)`, `SetAttribute(name, value)`, `GetAttribute(name)`, `AddTag(tag)`, `RemoveTag(tag)`, `HasTag(tag)`, `GetTags()`
+**Methods:** `FindFirstChild(name, recursive)`, `FindFirstChildOfClass(className)`, `FindFirstChildWhichIsA(className, recursive)`, `FindFirstAncestor(name)`, `FindFirstAncestorOfClass(className)`, `FindFirstAncestorWhichIsA(className)`, `WaitForChild(name, timeout)`, `GetChildren()`, `GetDescendants()`, `IsA(className)`, `IsDescendantOf(other)`, `IsAncestorOf(other)`, `GetFullName()`, `Destroy()`, `Remove()`, `Clone()`, `ClearAllChildren()`, `GetPropertyChangedSignal(prop)`, `SetAttribute(name, value)`, `GetAttribute(name)`, `GetAttributes()`, `GetAttributeChangedSignal(name)`, `AddTag(tag)`, `RemoveTag(tag)`, `HasTag(tag)`, `GetTags()`
 
-**Events:** `Changed`, `ChildAdded`, `ChildRemoved`, `Destroying`, `AncestryChanged`
+**Events:** `Changed`, `ChildAdded`, `ChildRemoved`, `Destroying`, `AncestryChanged`, `AttributeChanged`, `DescendantAdded`, `DescendantRemoving`
 
 ### Player
 
@@ -28,6 +28,7 @@ Every object is an **Instance**, so everything listed under Instance works on al
 | UserId | number | 0 | read-only |
 | Character | Instance |  | read-only |
 | Language | string | "en" | read-only |
+| HasMeltiewPlus | bool | false | read-only |
 | CameraMode | [CameraMode](#cameramode) | "Classic" |  |
 | CameraMinZoom | number | 0.5 | min 0, max 100 |
 | CameraMaxZoom | number | 14 | min 0.5, max 100 |
@@ -297,7 +298,7 @@ Holds the place's Team objects. Players are put on an AutoAssignable team when t
 
 *can be created with `Instance.new`*
 
-**Methods:** `MoveTo(pos)`, `GetCenter()`
+**Methods:** `TranslateBy(delta)`, `MoveTo(pos)`, `GetCenter()`, `GetExtentsSize()`
 
 ### Tool
 
@@ -346,6 +347,16 @@ A shape scripts build out of triangles: terrain, hills, rocks, a whole Minecraft
 |---|---|---|---|
 | Shape | [PartShape](#partshape) | "Block" |  |
 
+### Ladder
+
+*inherits [BasePart](#basepart) · can be created with `Instance.new`*
+
+A climbable, resizable part with rails and rungs. Walk into it to climb; it starts anchored and climbable. RungSpacing is the target spacing in studs, up to 64 rungs. A single collision volume through the frame keeps climbing smooth.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| RungSpacing | number | 0.65 | min 0.2, max 8 |
+
 ### SpawnLocation
 
 *inherits [BasePart](#basepart) · can be created with `Instance.new`*
@@ -373,6 +384,43 @@ Floating 3D text. Put it inside a character (a player's Model or a Rig) and it's
 | Font | [Font](#font) | "Black" |  |
 | Billboard | bool | false |  |
 | Visible | bool | true |  |
+
+### Attachment
+
+*can be created with `Instance.new`*
+
+A point fixed to a BasePart. Position is an offset in studs from the part center; Orientation is a local Euler rotation in degrees. Studio shows its axes; Visible shows them during play too. Beams connect to Attachments, and lights, particle emitters and trails can use them as origins.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| Position | Vector3 | Vector3.new(0, 0, 0) |  |
+| Orientation | Vector3 | Vector3.new(0, 0, 0) |  |
+| Visible | bool | false |  |
+
+### Beam
+
+*can be created with `Instance.new`*
+
+A visual ribbon between two different Attachments in Workspace. The local X axes and CurveSize0/1 bend its course. Width0/1, Color/ColorEnd and Transparency/TransparencyEnd blend along it. FaceCamera turns the ribbon toward the viewer. An optional image repeats every TextureLength studs, and TextureSpeed scrolls it in repeats per second.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| Attachment0 | Instance |  | link to [Attachment](#attachment) |
+| Attachment1 | Instance |  | link to [Attachment](#attachment) |
+| Enabled | bool | true |  |
+| FaceCamera | bool | true |  |
+| Width0 | number | 0.35 | min 0, max 64 |
+| Width1 | number | 0.35 | min 0, max 64 |
+| CurveSize0 | number | 0 | min -1024, max 1024 |
+| CurveSize1 | number | 0 | min -1024, max 1024 |
+| Segments | number | 16 | min 1, max 64 |
+| Color | Color3 | Color3.fromHex("#b89cff") |  |
+| ColorEnd | Color3 | Color3.fromHex("#7ee0c3") |  |
+| Transparency | number | 0 | min 0, max 1 |
+| TransparencyEnd | number | 0 | min 0, max 1 |
+| Texture | asset | "" |  |
+| TextureLength | number | 2 | min 0.05, max 4096 |
+| TextureSpeed | number | 0 | min -20, max 20 |
 
 ### PointLight
 
@@ -637,6 +685,19 @@ A picture stuck on one **Face** of the Part it's in (Front, Back, Top, Bottom, L
 | Face | [NormalId](#normalid) | "Front" |  |
 | Color3 | Color3 | Color3.fromHex("#ffffff") |  |
 | Transparency | number | 0 | min 0, max 1 |
+
+### Texture
+
+*inherits [Decal](#decal) · can be created with `Instance.new`*
+
+Repeats an uploaded image across one Face of a block-shaped part. Set the Texture image, choose the face, then set the tile width and height in studs. OffsetStudsU and OffsetStudsV slide the pattern within that face. It does not draw on curved, sloped, or open-frame parts.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| StudsPerTileU | number | 2 | min 0.05, max 4096 |
+| StudsPerTileV | number | 2 | min 0.05, max 4096 |
+| OffsetStudsU | number | 0 | min -4096, max 4096 |
+| OffsetStudsV | number | 0 | min -4096, max 4096 |
 
 ### SpotLight
 

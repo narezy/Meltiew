@@ -6,7 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const CATALOG = JSON.parse(fs.readFileSync(path.join(here, 'accessories.json'), 'utf8'));
+const stock = JSON.parse(fs.readFileSync(path.join(here, 'accessories.json'), 'utf8'));
+const art = JSON.parse(fs.readFileSync(path.join(here, 'accessory_remodels.json'), 'utf8'));
+export const CATALOG = { ...stock, items: stock.items.map((item) => {
+  const visual = art.revision === 1 ? art.models?.[item.id] : null;
+  return Array.isArray(visual) && visual.length ? { ...item, render: { revision: 1, parts: visual } } : item;
+}) };
 const BY_ID = new Map(CATALOG.items.map((it) => [it.id, it]));
 
 export function accessoryExists(id) {

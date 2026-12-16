@@ -91,7 +91,7 @@ func _ready() -> void:
 ## A computer with a VR runtime running (or "always" in the settings): start again in VR.
 ## Only from the app's own start (tools and tests run flat), and only once.
 func _maybe_relaunch() -> void:
-	if not OS.has_feature("pc") or OS.has_feature("editor") or "--vr-tried" in OS.get_cmdline_user_args():
+	if Api.offline or not OS.has_feature("pc") or OS.has_feature("editor") or "--vr-tried" in OS.get_cmdline_user_args():
 		return
 	var scene := get_tree().current_scene
 	if scene == null or scene.scene_file_path != "res://scenes/boot.tscn":

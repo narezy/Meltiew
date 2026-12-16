@@ -48,8 +48,22 @@ func prop(id: String, key: String) -> Variant:
 	if n.is_empty():
 		return null
 	if n.props.has(key):
-		return n.props[key]
+		var value: Variant = n.props[key]
+		if value is Dictionary and value.has("$i"):
+			var required := _reference_class(n.c, key)
+			if required != "" and not is_a(str(value["$i"]), required):
+				return null
+		return value
 	return StudioSchema.default_of(n.c, key)
+
+
+func reference_target(id: String, key: String) -> String:
+	var value: Variant = prop(id, key)
+	if value is Dictionary:
+		var target: Variant = value.get("$i")
+		if target is String and has(target):
+			return target
+	return ""
 
 
 func is_a(id: String, base: String) -> bool:
@@ -156,7 +170,7 @@ func rename(id: String, n: String) -> void:
 	changed.emit(id, "Name")
 
 
-func move(id: String, parent: String) -> void:
+func move(id: String, parent: String, index := -1) -> void:
 	if not nodes.has(id) or not nodes.has(parent) or id == parent or is_descendant(parent, id):
 		return
 	var old := parent_of(id)
@@ -165,7 +179,11 @@ func move(id: String, parent: String) -> void:
 	if old != "" and nodes.has(old):
 		nodes[old].kids.erase(id)
 	nodes[id].parent = parent
-	nodes[parent].kids.append(id)
+	var siblings: Array = nodes[parent].kids
+	if index >= 0 and index < siblings.size():
+		siblings.insert(index, id)
+	else:
+		siblings.append(id)
 	reparented.emit(id, old)
 
 
@@ -192,41 +210,71 @@ func _drop(id: String, parent: String) -> void:
 
 ## Loads a .melt tree ({c, n, p, k}), giving every instance a fresh id with `prefix`.
 func load_melt_tree(tree: Dictionary, prefix := "e") -> void:
-	var counter := [0]
+	var ids: Array[String] = [ROOT]
+	var links: Array = []
 	for ch in tree.get("k", []):
-		_load_node(ch, ROOT, prefix, counter)
+		_load_node(ch, ROOT, prefix, ids, links)
+	for link in links:
+		var index: Variant = link[2]
+		if not (index is int or index is float) or not is_finite(float(index)):
+			continue
+		if index < 1 or index >= ids.size() or float(index) != floorf(float(index)):
+			continue
+		var target := ids[int(index)]
+		if has(link[0]) and is_a(target, link[3]):
+			set_prop(link[0], link[1], {"$i": target})
 
 
-func _load_node(n: Dictionary, parent: String, prefix: String, counter: Array) -> String:
-	counter[0] += 1
-	var id := "%s%d" % [prefix, counter[0]]
-	create(id, str(n.get("c", "Folder")), str(n.get("n", n.get("c", ""))), parent, n.get("p", {}))
+func _load_node(n: Dictionary, parent: String, prefix: String, ids: Array[String], links: Array) -> void:
+	var id := "%s%d" % [prefix, ids.size()]
+	ids.append(id)
+	var c := str(n.get("c", "Folder"))
+	var props := {}
+	var raw: Variant = n.get("p", {})
+	if raw is Dictionary:
+		for key: String in raw:
+			var required := _reference_class(c, key)
+			if required == "":
+				props[key] = raw[key]
+			elif raw[key] is Dictionary and raw[key].size() == 1:
+				links.append([id, key, raw[key].get("$ref"), required])
+	create(id, c, str(n.get("n", c)), parent, props)
 	for ch in n.get("k", []):
-		_load_node(ch, id, prefix, counter)
-	return id
+		_load_node(ch, id, prefix, ids, links)
 
 
-## Serializes a subtree back to .melt form, leaving out values equal to defaults.
-func to_melt_node(id: String) -> Dictionary:
+static func _reference_class(c: String, key: String) -> String:
+	return str(StudioSchema.info(c).props.get(key, {}).get("ref_class", ""))
+
+
+func to_melt_node(id: String, ordinals := {}) -> Dictionary:
 	var n: Dictionary = nodes[id]
 	var out := {"c": n.c, "n": n.n}
 	var props := {}
-	for k in n.props:
+	for k: String in n.props:
 		var v: Variant = n.props[k]
-		if v != StudioSchema.default_of(n.c, k):
+		if _reference_class(n.c, k) != "":
+			var target := reference_target(id, k)
+			if ordinals.has(target):
+				props[k] = {"$ref": ordinals[target]}
+		elif v != StudioSchema.default_of(n.c, k):
 			props[k] = SValue.encode(v)
 	if not props.is_empty():
 		out["p"] = props
 	var ks: Array = []
 	for k in n.kids:
-		ks.append(to_melt_node(k))
+		ks.append(to_melt_node(k, ordinals))
 	if not ks.is_empty():
 		out["k"] = ks
 	return out
 
 
 func to_melt_tree() -> Dictionary:
+	var ordinals := {}
+	var ids := descendants(ROOT, [])
+	for i in ids.size():
+		ordinals[ids[i]] = i + 1
 	var ks: Array = []
 	for k in kids(ROOT):
-		ks.append(to_melt_node(k))
+		ks.append(to_melt_node(k, ordinals))
 	return {"c": "DataModel", "k": ks}

@@ -5,6 +5,7 @@ import { migrateEconomy } from './economy.js';
 import { migrateBadges } from './badges.js';
 import { migrateAnimations } from './animations.js';
 import { migrateCommunities } from './communities.js';
+import { migrateVisitRewards } from './studio/visit_rewards.js';
 
 export function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -100,6 +101,14 @@ export function openDb(file) {
       created_at  INTEGER NOT NULL,
       resolved    INTEGER NOT NULL DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS saved_places (
+      user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      place_id TEXT NOT NULL REFERENCES places(id) ON DELETE CASCADE,
+      saved_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, place_id)
+    );
+    CREATE INDEX IF NOT EXISTS saved_places_by_place ON saved_places(place_id);
 
     CREATE TABLE IF NOT EXISTS place_votes (
       place_id TEXT NOT NULL REFERENCES places(id) ON DELETE CASCADE,
@@ -239,4 +248,5 @@ function migrate(db) {
   migrateBadges(db);
   migrateAnimations(db);
   migrateCommunities(db);
+  migrateVisitRewards(db);
 }

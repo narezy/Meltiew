@@ -12,10 +12,10 @@ config_version=5
 
 config/name="Meltiew"
 config/description="Meltiew — play together"
-config/version="1.9.1"
+config/version="1.9.2"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-boot_splash/bg_color=Color(0.105882, 0.0941176, 0.137255, 1)
+boot_splash/bg_color=Color(0.0901961, 0.0862745, 0.101961, 1)
 boot_splash/show_image=false
 config/icon="res://assets/icon.png"
 config/windows_native_icon="res://assets/icon.ico"

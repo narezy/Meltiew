@@ -40,8 +40,10 @@ static func selection(scene: PlaceScene, ids: Array, name: String) -> PackedByte
 			elif tree.is_a(d, "BasePart"):
 				if float(tree.prop(d, "Transparency")) < 0.999:
 					mi = scene.mesh_of(d)
-			elif tree.cls(d) == "Decal":
+			elif tree.is_a(d, "Decal"):
 				mi = scene._decals.get(d)
+				if is_instance_valid(mi) and not mi.visible:
+					mi = null
 			if mi and is_instance_valid(mi):
 				meshes.append(mi)
 				labels[mi] = tree.name_of(d)
@@ -95,7 +97,10 @@ func build(meshes: Array[MeshInstance3D], name: String) -> PackedByteArray:
 	_obj.append("mtllib %s.mtl" % name)
 	for mi in meshes:
 		_mesh(mi)
-	var path := OS.get_cache_dir().path_join("meltiew_export_%d.zip" % Time.get_ticks_usec())
+	var cache := OS.get_cache_dir()
+	if DirAccess.make_dir_recursive_absolute(cache) != OK:
+		return PackedByteArray()
+	var path := cache.path_join("meltiew_export_%d.zip" % Time.get_ticks_usec())
 	var zip := ZIPPacker.new()
 	if zip.open(path) != OK:
 		return PackedByteArray()
@@ -138,7 +143,7 @@ func _mesh(mi: MeshInstance3D) -> void:
 			if sm.albedo_color.a < 0.01:
 				continue  # hidden (a face under a swapped head)
 			_vertex_colors = sm.vertex_color_use_as_albedo
-			_surface(arr, xf, _standard(sm), _triplanar_uvs(arr, sm) if _triplanar(sm) else null)
+			_surface(arr, xf, _standard(sm), _material_uvs(arr, sm))
 			_vertex_colors = false
 		else:
 			var c: Variant = (mat as ShaderMaterial).get_shader_parameter("base_color") if mat is ShaderMaterial else null
@@ -293,8 +298,22 @@ func _standard(sm: StandardMaterial3D) -> String:
 	return name
 
 
-static func _triplanar(sm: StandardMaterial3D) -> bool:
-	return sm.albedo_texture != null and sm.uv1_triplanar and not sm.uv1_world_triplanar
+static func _material_uvs(arr: Array, sm: StandardMaterial3D) -> Variant:
+	if sm.albedo_texture == null:
+		return null
+	if sm.uv1_triplanar:
+		return null if sm.uv1_world_triplanar else _triplanar_uvs(arr, sm)
+	if sm.uv1_scale == Vector3.ONE and sm.uv1_offset == Vector3.ZERO:
+		return null
+	var source: Variant = arr[Mesh.ARRAY_TEX_UV]
+	if not source is PackedVector2Array:
+		return null
+	var scale := Vector2(sm.uv1_scale.x, sm.uv1_scale.y)
+	var offset := Vector2(sm.uv1_offset.x, sm.uv1_offset.y)
+	var out: PackedVector2Array = source.duplicate()
+	for i in out.size():
+		out[i] = out[i] * scale + offset
+	return out
 
 
 ## Texture coordinates for a picture Godot lays on by the sides of the object (a part's

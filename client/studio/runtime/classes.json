@@ -214,7 +214,10 @@
     "ChildAdded",
     "ChildRemoved",
     "Destroying",
-    "AncestryChanged"
+    "AncestryChanged",
+    "AttributeChanged",
+    "DescendantAdded",
+    "DescendantRemoving"
    ],
    "abstract": true
   },
@@ -553,6 +556,12 @@
      "type": "string",
      "default": "en",
      "readonly": true
+    },
+    "HasMeltiewPlus": {
+     "type": "bool",
+     "default": false,
+     "readonly": true,
+     "doc": "The server-verified Meltiew+ entitlement. False in offline tests."
     },
     "CameraMode": {
      "type": "enum:CameraMode",
@@ -1242,6 +1251,43 @@
    "category": "3D",
    "creatable": true
   },
+  "Ladder": {
+   "base": "BasePart",
+   "props": {
+    "RungSpacing": {
+     "type": "number",
+     "default": 0.65,
+     "min": 0.2,
+     "max": 8
+    }
+   },
+   "events": [],
+   "icon": "ladder",
+   "category": "3D",
+   "creatable": true,
+   "overrides": {
+    "Size": {
+     "$v3": [
+      2.4,
+      6,
+      0.32
+     ]
+    },
+    "Position": {
+     "$v3": [
+      0,
+      3,
+      0
+     ]
+    },
+    "Color": {
+     "$c3": "#9294a6"
+    },
+    "Material": "Metal",
+    "Climbable": true
+   },
+   "doc": "A climbable, resizable part with rails and rungs. Walk into it to climb; it starts anchored and climbable. RungSpacing is the target spacing in studs, up to 64 rungs. A single collision volume through the frame keeps climbing smooth."
+  },
   "SpawnLocation": {
    "base": "BasePart",
    "props": {
@@ -1356,6 +1402,138 @@
     }
    },
    "doc": "Floating 3D text. Put it inside a character (a player's Model or a Rig) and it's worn on the head: **Position** becomes an offset from the middle of the head and it follows every move. With **Billboard** on it always faces the camera, so a big `■` in black makes a mysterious \"censored\" face."
+  },
+  "Attachment": {
+   "base": "Instance",
+   "props": {
+    "Position": {
+     "type": "Vector3",
+     "default": {
+      "$v3": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "Orientation": {
+     "type": "Vector3",
+     "default": {
+      "$v3": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "Visible": {
+     "type": "bool",
+     "default": false
+    }
+   },
+   "events": [],
+   "icon": "attachment",
+   "category": "3D",
+   "creatable": true,
+   "doc": "A point fixed to a BasePart. Position is an offset in studs from the part center; Orientation is a local Euler rotation in degrees. Studio shows its axes; Visible shows them during play too. Beams connect to Attachments, and lights, particle emitters and trails can use them as origins."
+  },
+  "Beam": {
+   "base": "Instance",
+   "props": {
+    "Attachment0": {
+     "type": "Instance",
+     "ref_class": "Attachment",
+     "default": null
+    },
+    "Attachment1": {
+     "type": "Instance",
+     "ref_class": "Attachment",
+     "default": null
+    },
+    "Enabled": {
+     "type": "bool",
+     "default": true
+    },
+    "FaceCamera": {
+     "type": "bool",
+     "default": true
+    },
+    "Width0": {
+     "type": "number",
+     "default": 0.35,
+     "min": 0,
+     "max": 64
+    },
+    "Width1": {
+     "type": "number",
+     "default": 0.35,
+     "min": 0,
+     "max": 64
+    },
+    "CurveSize0": {
+     "type": "number",
+     "default": 0,
+     "min": -1024,
+     "max": 1024
+    },
+    "CurveSize1": {
+     "type": "number",
+     "default": 0,
+     "min": -1024,
+     "max": 1024
+    },
+    "Segments": {
+     "type": "number",
+     "default": 16,
+     "min": 1,
+     "max": 64
+    },
+    "Color": {
+     "type": "Color3",
+     "default": {
+      "$c3": "#b89cff"
+     }
+    },
+    "ColorEnd": {
+     "type": "Color3",
+     "default": {
+      "$c3": "#7ee0c3"
+     }
+    },
+    "Transparency": {
+     "type": "number",
+     "default": 0,
+     "min": 0,
+     "max": 1
+    },
+    "TransparencyEnd": {
+     "type": "number",
+     "default": 0,
+     "min": 0,
+     "max": 1
+    },
+    "Texture": {
+     "type": "asset",
+     "default": ""
+    },
+    "TextureLength": {
+     "type": "number",
+     "default": 2,
+     "min": 0.05,
+     "max": 4096
+    },
+    "TextureSpeed": {
+     "type": "number",
+     "default": 0,
+     "min": -20,
+     "max": 20
+    }
+   },
+   "events": [],
+   "icon": "beam",
+   "category": "3D",
+   "creatable": true,
+   "doc": "A visual ribbon between two different Attachments in Workspace. The local X axes and CurveSize0/1 bend its course. Width0/1, Color/ColorEnd and Transparency/TransparencyEnd blend along it. FaceCamera turns the ribbon toward the viewer. An optional image repeats every TextureLength studs, and TextureSpeed scrolls it in repeats per second."
   },
   "PointLight": {
    "base": "Instance",
@@ -3349,6 +3527,40 @@
    "category": "3D",
    "creatable": true,
    "doc": "A picture stuck on one **Face** of the Part it's in (Front, Back, Top, Bottom, Left, Right), stretched over the whole face. **Texture** is one of your uploaded images."
+  },
+  "Texture": {
+   "base": "Decal",
+   "props": {
+    "StudsPerTileU": {
+     "type": "number",
+     "default": 2.0,
+     "min": 0.05,
+     "max": 4096
+    },
+    "StudsPerTileV": {
+     "type": "number",
+     "default": 2.0,
+     "min": 0.05,
+     "max": 4096
+    },
+    "OffsetStudsU": {
+     "type": "number",
+     "default": 0.0,
+     "min": -4096,
+     "max": 4096
+    },
+    "OffsetStudsV": {
+     "type": "number",
+     "default": 0.0,
+     "min": -4096,
+     "max": 4096
+    }
+   },
+   "events": [],
+   "icon": "image",
+   "category": "3D",
+   "creatable": true,
+   "doc": "Repeats an uploaded image across one Face of a block-shaped part. Set the Texture image, choose the face, then set the tile width and height in studs. OffsetStudsU and OffsetStudsV slide the pattern within that face. It does not draw on curved, sloped, or open-frame parts."
   },
   "SpotLight": {
    "base": "Instance",

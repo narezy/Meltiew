@@ -1,7 +1,10 @@
 class_name Economy
 extends RefCounted
-## Pieces (bought) and orbs (earned): balances, price tags, buying items, the
-## "buy pieces" sheet, daily quests and gamepass purchases.
+## Balances, price tags, cosmetic purchases, Meltiew+, quests and gamepasses.
+
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+const PlusAccount := preload("res://scripts/ui/meltiew_plus.gd")
+const PlusPanel := preload("res://scripts/ui/meltiew_plus_panel.gd")
 
 const PIECE_COLOR := Color("#ffb86b")
 const ORB_COLOR := Color("#9d7bff")
@@ -47,49 +50,46 @@ static func price_tag(price: Variant, size := 16, currency := "", color := UI.TE
 	return row
 
 
-## Balance chips; tapping pieces opens the shop of packs, tapping orbs the quests.
+## Balance chips open the daily Pieces and quests panels.
 static func chips(parent: Node) -> HBoxContainer:
-	var row := UI.hbox(8)
+	var row := UI.hbox(7)
+	var pieces := _chip("piece", PIECE_COLOR, L.t("plus_title"), func(): open_plus(parent))
+	pieces.name = "PiecesBalance"
+	var orbs := _chip("orb", ORB_COLOR, L.t("eco_orbs"), func(): open_quests(parent))
+	row.add_child(pieces)
+	row.add_child(orbs)
 	var fill := func():
-		for c in row.get_children():
-			c.queue_free()
-		row.add_child(_chip("piece", PIECE_COLOR, pieces_text(), func(): open_buy_pieces(parent)))
-		row.add_child(_chip("orb", ORB_COLOR, str(int(wallet().get("orbs", 0))), func(): open_quests(parent)))
+		for entry in [[pieces, pieces_text()], [orbs, str(int(wallet().get("orbs", 0)))]]:
+			var b: Button = entry[0]
+			var label_: Label = b.get_meta("balance_label")
+			label_.text = entry[1]
+			var requested := 39.0 + label_.get_theme_font("font").get_string_size(label_.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			b.custom_minimum_size.x = maxf(52.0, requested)
 	fill.call()
-	Session.user_changed.connect(func():
-		if is_instance_valid(row):
-			fill.call())
+	Session.user_changed.connect(fill)
+	row.tree_exiting.connect(func():
+		if Session.user_changed.is_connected(fill):
+			Session.user_changed.disconnect(fill), CONNECT_ONE_SHOT)
 	return row
 
 
-static func _chip(icon: String, tint: Color, text: String, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.set_meta("pad_focus", true)
-	b.set_meta("pad_late", true)  # not where a gamepad starts on a page
-	b.focus_mode = Controls.focus_mode()
-	b.custom_minimum_size.y = 44
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(UI.BG_2, 0.9)
-	sb.set_corner_radius_all(22)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 14
-	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_stylebox_override("focus", UI.focus_ring(24))
-	var row := UI.hbox(6)
+static func _chip(icon: String, tint: Color, caption: String, on_press: Callable) -> Button:
+	var b := Chrome.button("", "surface", 34)
+	b.set_meta("pad_late", true)
+	b.tooltip_text = caption
+	b.accessibility_name = caption
+	var row := UI.hbox(5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 12
-	row.offset_right = -14
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(Icon.make(icon, 22, tint))
-	var l := UI.label(text, 18, UI.TEXT, "black")
+	row.add_child(Icon.make(icon, 17, tint))
+	var l := Chrome.label("", 15, Chrome.TEXT, "bold")
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(l)
 	b.add_child(row)
-	b.custom_minimum_size.x = 52 + text.length() * 11
-	b.pressed.connect(func():
-		Sfx.click()
-		on_press.call())
+	b.set_meta("balance_label", l)
+	b.pressed.connect(on_press)
 	return b
 
 
@@ -111,6 +111,8 @@ static func buy(kind: String, id: String, currency := "") -> bool:
 
 ## A centered card over a dim layer; returns [layer, content vbox].
 static func _sheet(parent: Node, title: String, width := 560.0) -> Array:
+	if Chrome.in_client(parent):
+		return _client_sheet(parent, title, width)
 	var layer := CanvasLayer.new()
 	layer.layer = 70
 	parent.add_child(layer)
@@ -149,80 +151,100 @@ static func _sheet(parent: Node, title: String, width := 560.0) -> Array:
 	return [layer, v]
 
 
-## Packs of pieces: paying opens the payment page in the browser.
+static func _client_sheet(parent: Node, title: String, width: float) -> Array:
+	var sheet := Chrome.dialog(parent, width, 70)
+	var layer: CanvasLayer = sheet[0]
+	var dim: Control = sheet[1]
+	var card: PanelContainer = sheet[2]
+	var outer := UI.vbox(9)
+	card.add_child(outer)
+	var head := UI.hbox(8)
+	var caption := Chrome.prose(title, 21, Chrome.TEXT, "black")
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(caption)
+	var close := Chrome.icon_button("close", L.t("close"), "flat", 34)
+	Chrome.escape(close)
+	close.pressed.connect(layer.queue_free)
+	head.add_child(close)
+	outer.add_child(head)
+	outer.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var v := UI.vbox(9)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
+	var resize := func():
+		var extent := clampf(v.get_combined_minimum_size().y, 36.0, maxf(36.0, dim.size.y - 100.0))
+		if not is_equal_approx(scroll.custom_minimum_size.y, extent):
+			scroll.custom_minimum_size.y = extent
+	v.minimum_size_changed.connect(resize)
+	dim.resized.connect(resize)
+	resize.call_deferred()
+	UI.close_outside(dim, card, layer.queue_free)
+	return [layer, v]
+
+
+static func open_plus(parent: Node) -> Control:
+	var existing := parent.get_node_or_null("MeltiewPlus")
+	if existing != null:
+		return existing.find_child("MeltiewPlusPanel", true, false) as Control
+	var sheet := Chrome.dialog(parent, 546.0, 70)
+	var layer: CanvasLayer = sheet[0]
+	var dim: Control = sheet[1]
+	var card: PanelContainer = sheet[2]
+	layer.name = "MeltiewPlus"
+	var previous := parent.get_viewport().gui_get_focus_owner()
+	var dismiss := func():
+		layer.queue_free()
+		if is_instance_valid(previous):
+			Chrome.restore_focus(previous)
+	var outer := UI.vbox(9)
+	card.add_child(outer)
+	var head := UI.hbox(7)
+	outer.add_child(head)
+	var title := Chrome.prose(L.t("plus_title"), 21, Chrome.TEXT, "black")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := Chrome.icon_button("close", L.t("close"), "flat", 34)
+	close.name = "CloseMeltiewPlus"
+	Chrome.escape(close)
+	close.pressed.connect(dismiss)
+	head.add_child(close)
+	dim.set_meta("on_back", dismiss)
+	UI.close_outside(dim, card, dismiss)
+	outer.add_child(HSeparator.new())
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var fit := func():
+		scroll.custom_minimum_size.y = clampf(dim.size.y - 111.0, 60.0, 418.0)
+	dim.resized.connect(fit)
+	fit.call_deferred()
+	var panel := PlusPanel.new()
+	scroll.add_child(panel)
+	close.grab_focus.call_deferred()
+	return panel
+
+
 static func open_buy_pieces(parent: Node) -> void:
-	var s := _sheet(parent, L.t("eco_pieces"))
-	var v: VBoxContainer = s[1]
-	var note := UI.label(L.t("eco_pieces_about"), 15, UI.MUTED)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
-	v.add_child(Loading.spinner(30))
-	var r := await Api.request("GET", "/api/pay/packs")
-	if not is_instance_valid(v):
-		return
-	v.get_child(1).queue_free()
-	if not r.ok:
-		v.add_child(UI.label(r.message, 16, UI.DANGER))
-		return
-	if not r.data.payments:
-		var soon := UI.label(L.t("eco_pay_soon"), 17, UI.TEXT, "bold")
-		soon.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(soon)
-	for p in r.data.packs:
-		var row := UI.card(14, UI.BG_2, 18)
-		var h := UI.hbox(12)
-		row.add_child(h)
-		h.add_child(Icon.make("piece", 34, PIECE_COLOR))
-		var n := UI.label(str(int(p.pieces)), 26, UI.TEXT, "black")
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(n)
-		var b := UI.button(L.t("eco_buy_for", [int(p.rub)]), "primary", 48)
-		b.disabled = not r.data.payments
-		var pack_id := str(p.id)
-		b.pressed.connect(func():
-			b.disabled = true
-			var pay := await Api.request("POST", "/api/pay", {"pack": pack_id})
-			if not pay.ok:
-				UI.toast(pay.message, "error")
-				b.disabled = false
-				return
-			Session.set_meta("pending_pay", str(pay.data.id))
-			OS.shell_open(str(pay.data.pay_url))
-			UI.toast(L.t("eco_pay_opened"), "ok"))
-		h.add_child(b)
-		v.add_child(row)
-	var legal := UI.label(L.t("eco_pay_note"), 13, UI.MUTED)
-	legal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(legal)
-	var links := UI.hbox(10)
-	for l in [["eco_terms", "/terms"], ["eco_privacy", "/privacy"], ["eco_support", "/support"]]:
-		var lb := UI.button(L.t(l[0]), "ghost", 36)
-		lb.add_theme_font_size_override("font_size", 14)
-		var path: String = l[1]
-		lb.pressed.connect(func(): OS.shell_open(Api.BASE_URL + path))
-		links.add_child(lb)
-	v.add_child(links)
+	open_plus(parent)
 
 
-## After coming back from the browser: did the payment go through?
 static func check_pending_payment() -> void:
-	var id := str(Session.get_meta("pending_pay", ""))
-	if id == "":
-		return
-	for i in 20:
-		var r := await Api.request("GET", "/api/pay/" + id)
-		if not r.ok:
-			break
-		if str(r.data.status) == "paid":
-			Session.remove_meta("pending_pay")
-			set_wallet(r.data.wallet)
-			Sfx.play("coin")
-			UI.toast(L.t("eco_paid", [int(r.data.pieces)]), "ok")
-			return
-		if str(r.data.status) in ["canceled", "expired", "failed"]:
-			Session.remove_meta("pending_pay")
-			return
-		await (Engine.get_main_loop() as SceneTree).create_timer(3.0).timeout
+	await PlusAccount.check_pending(12)
+
+
+static func record_daily_pieces(data: Dictionary, announce := false) -> void:
+	PlusAccount.record_daily(data, announce)
+
+
+static func announce_daily_pieces() -> void:
+	PlusAccount.announce_daily()
+
+
+static func sync_plus_presence(active: Variant) -> void:
+	PlusAccount.sync_presence(active)
 
 
 ## Today's quests: progress, claim, and a button to go do it.

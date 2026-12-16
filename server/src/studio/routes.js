@@ -30,8 +30,22 @@ const COVER_MAX_BYTES = 3 * 1024 * 1024;
 const MAX_PLACES_PER_USER = 50;
 const MAX_SUBPLACES = 30;
 
+function placeUsesStudioLinks(root) {
+  const pending = [root];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node) continue;
+    if (node.c === 'Beam' || node.c === 'Attachment') return true;
+    if (Array.isArray(node.k)) {
+      for (const child of node.k) pending.push(child);
+    }
+  }
+  return false;
+}
+
 export function createStudioRoutes(ctx) {
-  const { db, hub, store, communities, requireAuth, requireStaff, HttpError, bad, cleanText, writeLimiter, publicProfile, authorCard, isFriend, placeView, pickLang } = ctx;
+  const { db, hub, store, communities, economy, requireAuth, requireStaff, HttpError, bad, cleanText, writeLimiter, publicProfile, authorCard, isFriend, placeView, pickLang } = ctx;
+  const rewardServices = { communities, economy, HttpError };
   const q = {
     mine: db.prepare("SELECT * FROM places WHERE owner_id = ? AND kind = 'studio' AND deleted = 0 AND parent_id = '' ORDER BY updated_at DESC"),
     countMine: db.prepare("SELECT COUNT(*) AS n FROM places WHERE owner_id = ? AND kind = 'studio' AND deleted = 0 AND parent_id = ''"),
@@ -85,6 +99,11 @@ export function createStudioRoutes(ctx) {
     const row = q.one.get(id);
     if (!row || !store.canSee(row, auth.user, isFriend)) throw new HttpError(404, 'no_place');
     return { ...auth, row };
+  }
+
+  function protectStudioLinks(req, row, melt) {
+    if (req.headers['x-client'] !== 'app' || req.headers['x-meltiew-studio'] === 'links-v1') return;
+    if (placeUsesStudioLinks((melt ?? store.load(row.id))?.tree)) throw new HttpError(412, 'studio_place_needs_links');
   }
 
   // Everything the owner sees about their place (the public view plus private fields).
@@ -208,12 +227,14 @@ export function createStudioRoutes(ctx) {
     'GET /api/studio/places/:id': (req, _b, _u, params) => {
       const { user, row } = ownPlace(req, params.id);
       const melt = store.load(row.id);
+      protectStudioLinks(req, row, melt);
       return { place: studioView(row, user, pickLang(req)), melt, marp: melt }; // marp: for apps before 1.4.1
     },
 
     // Saves the whole place. Name, description and their translations come from melt.meta.
     'PUT /api/studio/places/:id': (req, body, _u, params) => {
       const { user, row } = ownPlace(req, params.id);
+      protectStudioLinks(req, row);
       if (!writeLimiter.allow('studio:' + user.id)) throw new HttpError(429, 'slow_down');
       let melt;
       body.melt ??= body.marp; // apps before 1.4.1
@@ -307,6 +328,17 @@ export function createStudioRoutes(ctx) {
         store.remove(r.id);
       }
       return { ok: true };
+    },
+
+    'GET /api/studio/places/:id/visit-rewards': (req, _b, _u, params) => {
+      const { user } = requireAuth(req);
+      return store.visitRewards.status(params.id, user.id, rewardServices);
+    },
+
+    'POST /api/studio/places/:id/visit-rewards/claim': (req, _b, _u, params) => {
+      const { user } = requireAuth(req);
+      if (!writeLimiter.allow('visit-reward:' + user.id)) throw new HttpError(429, 'slow_down');
+      return store.visitRewards.claim(params.id, user.id, rewardServices);
     },
 
     'GET /api/studio/places/:id/stats': (req, _b, _u, params) => {

@@ -147,6 +147,8 @@ static func look_hash(u: Dictionary) -> String:
 	var clothes: Variant = u.get("clothes", [])
 	parts.append(",".join((clothes as Array).map(func(x): return str(x))) if clothes is Array else "")
 	parts.append("v5")
+	if Accessories.has_remodels(worn):
+		parts.append("accessory-art-1")
 	return "|".join(parts).md5_text().substr(0, 16)
 
 

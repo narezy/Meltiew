@@ -4,67 +4,95 @@ extends VBoxContainer
 ## drag to reparent, right-click for Insert/Duplicate/Delete/Group.
 
 signal open_script(id: String)
+signal context_insert_requested(parent: String)
 
-const CATEGORY_COLORS := {
-	"3D": Color("#4cc9f0"), "GUI": Color("#ff8fb1"), "Script": Color("#ffd166"),
-	"Logic": Color("#7ee0c3"), "Service": Color("#b89cff"),
-}
+const Style = preload("res://scripts/studio/editor/studio_style.gd")
+const INSERT_BUTTON := 1
 
 var doc: EditDoc
 var _tree: Tree
+var _search: LineEdit
+var _insert_item: TreeItem
+var _hovered_id := ""
+var _reveal_id := ""
+var _rebuild_version := 0
 var _items := {}  # id -> TreeItem
 var _collapsed := {}  # id -> bool
 var _dirty := true
 var _syncing := false
 var _menu: PopupMenu
-var _insert_menu: PopupMenu
 var _menu_target := ""
 var _filter := ""  # search: only objects whose name or class has this, and what they're in
 var _keep := {}  # while searching: ids shown
-static var _icons := {}
 
 
 func setup(d: EditDoc) -> void:
 	doc = d
-	add_theme_constant_override("separation", 6)
-	var head := UI.hbox(8)
-	head.add_child(UI.label(L.t("st_explorer"), 17, UI.TEXT, "black"))
-	add_child(head)
-	var search := UI.input(L.t("st_explorer_search"))
-	search.custom_minimum_size.y = 36
-	search.add_theme_font_size_override("font_size", 14)
-	search.clear_button_enabled = true
-	search.text_changed.connect(func(t: String):
+	add_theme_constant_override("separation", 0)
+	var header := Style.panel(Style.HEADER, 9, 0, true)
+	var head := Style.dock_header(L.t("st_explorer"), "explorer")
+	header.add_child(head)
+	add_child(header)
+	var add := Style.button("", "plus", L.t("st_explorer_add_child") + " (Ctrl+I)")
+	add.name = "ExplorerInsert"
+	add.custom_minimum_size = Vector2(30, 26)
+	add.pressed.connect(func(): context_insert_requested.emit(doc.primary()))
+	head.add_child(add)
+
+	var search_row := Style.panel(Style.DOCK, 8, 6)
+	_search = UI.input(L.t("st_explorer_search"))
+	_search.custom_minimum_size.y = 29
+	_search.add_theme_font_size_override("font_size", 15)
+	_search.clear_button_enabled = true
+	_search.accessibility_name = L.t("st_explorer_search")
+	_search.text_changed.connect(func(t: String):
 		_filter = t.strip_edges().to_lower()
 		_dirty = true)
-	add_child(search)
+	search_row.add_child(_search)
+	add_child(search_row)
 	_tree = Tree.new()
+	_tree.name = "InstanceTree"
+	_tree.accessibility_name = L.t("st_explorer")
 	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tree.hide_root = true
 	_tree.select_mode = Tree.SELECT_MULTI
 	_tree.allow_rmb_select = true
 	_tree.add_theme_font_size_override("font_size", 15)
-	_tree.add_theme_constant_override("v_separation", 2)
-	add_child(_tree)
-	_tree.multi_selected.connect(func(_i, _c, _s): _selection_from_tree.call_deferred())
+	var tree_shell := Style.panel(Style.DOCK, 5, 0)
+	tree_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree_shell.add_child(_tree)
+	add_child(tree_shell)
+	_tree.multi_selected.connect(func(_i, _c, _s):
+		if not _syncing:
+			_selection_from_tree.call_deferred())
 	_tree.item_activated.connect(_on_activated)
 	_tree.item_edited.connect(_on_edited)
-	_tree.item_collapsed.connect(func(item: TreeItem): _collapsed[item.get_metadata(0)] = item.collapsed)
-	_tree.item_mouse_selected.connect(func(_pos, button):
+	_tree.item_collapsed.connect(func(item: TreeItem):
+		if _filter == "":
+			_collapsed[item.get_metadata(0)] = item.collapsed)
+	_tree.item_mouse_selected.connect(func(pos, button):
 		if button == MOUSE_BUTTON_RIGHT:
-			_open_menu())
+			_open_menu(_tree.get_item_at_position(pos)))
+	_tree.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseMotion:
+			var item := _tree.get_item_at_position(event.position)
+			_hovered_id = str(item.get_metadata(0)) if item else ""
+			_update_insert_button())
+	_tree.mouse_exited.connect(func():
+		_hovered_id = ""
+		_update_insert_button())
+	_tree.button_clicked.connect(func(item, _column, id, mouse_button):
+		if id == INSERT_BUTTON and mouse_button == MOUSE_BUTTON_LEFT:
+			context_insert_requested.emit(str(item.get_metadata(0))))
 	_tree.empty_clicked.connect(func(_pos, button):
 		if button == MOUSE_BUTTON_LEFT:
 			doc.select([]))
 	_tree.set_drag_forwarding(_get_drag, _can_drop, _drop)
 
 	_menu = PopupMenu.new()
+	_menu.theme = theme
 	add_child(_menu)
 	_menu.id_pressed.connect(_on_menu)
-	_insert_menu = PopupMenu.new()
-	_insert_menu.name = "Insert"
-	_menu.add_child(_insert_menu)
-	_insert_menu.id_pressed.connect(_on_insert)
 	doc.selection_changed.connect(_selection_to_tree)
 	_bind()
 
@@ -75,8 +103,11 @@ func _bind() -> void:
 	doc.tree.removed.connect(func(_id, _p): _dirty = true)
 	doc.tree.reparented.connect(func(_id, _o): _dirty = true)
 	doc.tree.changed.connect(func(id, key):
-		if key == "Name" and _items.has(id):
-			_items[id].set_text(0, doc.tree.name_of(id)))
+		if key == "Name":
+			if _filter != "":
+				_dirty = true
+			elif _items.has(id):
+				_items[id].set_text(0, doc.tree.name_of(id)))
 	_dirty = true
 
 
@@ -84,6 +115,9 @@ func _bind() -> void:
 func rebind() -> void:
 	_items.clear()
 	_collapsed.clear()
+	_insert_item = null
+	_hovered_id = ""
+	_reveal_id = ""
 	_bind()
 
 
@@ -96,24 +130,60 @@ func _process(_d: float) -> void:
 static func icon_for(c: String) -> Texture2D:
 	var r := StudioSchema.raw(c)
 	var cat := "Service" if r.get("service", false) else str(r.get("category", "Logic"))
-	if _icons.has(cat):
-		return _icons[cat]
-	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var col: Color = CATEGORY_COLORS.get(cat, Color("#9d96b0"))
-	for y in 16:
-		for x in 16:
-			var d := Vector2(x - 7.5, y - 7.5)
-			# A rounded square badge.
-			if absf(d.x) < 6.5 and absf(d.y) < 6.5 and (absf(d.x) < 4.5 or absf(d.y) < 4.5 or d.length() < 7.0):
-				img.set_pixel(x, y, col)
-	_icons[cat] = ImageTexture.create_from_image(img)
-	return _icons[cat]
+	if cat == "UI":
+		cat = "GUI"
+	var glyph := str(r.get("icon", ""))
+	match glyph:
+		"world", "sky":
+			glyph = "world"
+		"folder":
+			glyph = "folder"
+		"module", "script_local", "code":
+			glyph = "code"
+		"script":
+			glyph = "script"
+		"image", "smile":
+			glyph = "image"
+		"attachment", "beam":
+			pass
+		"bulb", "sun":
+			glyph = "light"
+		"music":
+			glyph = "sound"
+		"camera", "frame", "window", "grid", "scroll":
+			glyph = "frame"
+		_:
+			glyph = {"3D": "cube", "GUI": "frame", "Script": "script", "Service": "folder"}.get(cat, "logic")
+	return Style.icon(glyph, Style.MUTED)
+
+
+static func object_path(tree: PlaceTree, id: String) -> String:
+	var parts := PackedStringArray()
+	while id != "" and id != PlaceTree.ROOT and tree.has(id):
+		parts.insert(0, tree.name_of(id))
+		id = tree.parent_of(id)
+	return "  ›  ".join(parts)
+
+
+func reveal_selection(clear_filter := true) -> void:
+	var id := doc.primary()
+	if id == "":
+		return
+	if clear_filter and _filter != "" and not _items.has(id):
+		_search.clear()
+		_filter = ""
+	_reveal_id = id
+	_dirty = true
+	if clear_filter:
+		_tree.grab_focus.call_deferred()
 
 
 func _rebuild() -> void:
+	_rebuild_version += 1
+	var version := _rebuild_version
 	_syncing = true
 	var scroll := _tree.get_scroll()
+	_insert_item = null
 	_tree.clear()
 	_items.clear()
 	var root := _tree.create_item()
@@ -131,10 +201,16 @@ func _rebuild() -> void:
 	_selection_to_tree()
 	_syncing = false
 	await get_tree().process_frame
-	# Tree keeps its scroll bar as an internal child.
-	for c in _tree.get_children(true):
-		if c is VScrollBar:
-			c.value = scroll.y
+	if version != _rebuild_version:
+		return
+	var item: TreeItem = _items.get(_reveal_id)
+	_reveal_id = ""
+	if item:
+		_tree.scroll_to_item(item, true)
+	else:
+		for c in _tree.get_children(true):
+			if c is VScrollBar:
+				c.value = scroll.y
 
 
 func _add(id: String, parent: TreeItem) -> void:
@@ -166,6 +242,18 @@ func _selection_to_tree() -> void:
 				p = p.get_parent()
 			item.select(0)
 	_syncing = false
+	_update_insert_button()
+
+
+func _update_insert_button() -> void:
+	var item: TreeItem = _items.get(_hovered_id if _items.has(_hovered_id) else doc.primary())
+	if item == _insert_item:
+		return
+	if is_instance_valid(_insert_item) and _insert_item.get_button_count(0) > 0:
+		_insert_item.erase_button(0, 0)
+	_insert_item = item
+	if item:
+		item.add_button(0, Style.icon("plus", Style.TEXT), INSERT_BUTTON, false, L.t("st_explorer_add_child"))
 
 
 func _selection_from_tree() -> void:
@@ -232,25 +320,13 @@ func _drop(at: Vector2, data: Variant) -> void:
 
 # --- context menu ------------------------------------------------------------------
 
-enum { M_RENAME, M_DUPLICATE, M_COPY, M_PASTE, M_DELETE, M_GROUP, M_UNGROUP, M_SCRIPT }
+enum { M_RENAME, M_DUPLICATE, M_COPY, M_PASTE, M_DELETE, M_GROUP, M_UNGROUP, M_SCRIPT, M_INSERT }
 
 
-func _open_menu() -> void:
-	var sel := _tree.get_selected()
-	_menu_target = sel.get_metadata(0) if sel else ""
+func _open_menu(item: TreeItem) -> void:
+	_menu_target = str(item.get_metadata(0)) if item else ""
 	_menu.clear()
-	_insert_menu.clear()
-	var cats := StudioSchema.creatable()
-	var i := 0
-	for cat in ["3D", "GUI", "Script", "Logic"]:
-		if not cats.has(cat):
-			continue
-		_insert_menu.add_separator(cat)
-		for c in cats[cat]:
-			_insert_menu.add_icon_item(icon_for(c), c, i)
-			_insert_menu.set_item_metadata(_insert_menu.get_item_index(i), c)
-			i += 1
-	_menu.add_submenu_node_item(L.t("st_insert"), _insert_menu)
+	_menu.add_icon_item(Style.icon("plus"), L.t("st_context_insert") + "   Ctrl+I", M_INSERT)
 	_menu.add_separator()
 	_menu.add_item(L.t("st_rename"), M_RENAME)
 	if StudioSchema.is_a(doc.tree.cls(_menu_target), "LuaSourceContainer"):
@@ -270,6 +346,8 @@ func _open_menu() -> void:
 
 func _on_menu(id: int) -> void:
 	match id:
+		M_INSERT:
+			context_insert_requested.emit(_menu_target)
 		M_RENAME:
 			var item: TreeItem = _items.get(_menu_target)
 			if item:
@@ -292,10 +370,12 @@ func _on_menu(id: int) -> void:
 			doc.delete_selection()
 
 
-func _on_insert(i: int) -> void:
-	var c: String = _insert_menu.get_item_metadata(_insert_menu.get_item_index(i))
-	var parent := _menu_target if _menu_target != "" else doc.tree.service("Workspace")
-	insert_requested.emit(c, parent)
-
-
-signal insert_requested(c: String, parent: String)
+static func insert_categories() -> Dictionary:
+	var groups := StudioSchema.creatable()
+	if groups.has("UI"):
+		var gui: Array = groups.get("GUI", [])
+		gui.append_array(groups["UI"])
+		gui.sort()
+		groups["GUI"] = gui
+		groups.erase("UI")
+	return groups

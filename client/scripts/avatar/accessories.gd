@@ -6,11 +6,17 @@ extends RefCounted
 ## Coordinates are melly.glb model units relative to the bone, +Y up, +Z front.
 
 const BUNDLED := "res://assets/accessories.json"
+const REMODELS := "res://assets/accessory_remodels.json"
 const CACHE := "user://accessories.json"
 
 static var _items: Array = []
 static var _by_id := {}
 static var _mats := {}
+static var _meshes := {}
+static var _batches := {}
+static var _stock := {}
+static var _remodels := {}
+static var _art_ready := false
 ## Bumped whenever a new catalog arrives (thumbnails are cached per version).
 static var version := 0
 static var max_worn := 4
@@ -27,11 +33,21 @@ static func _ensure() -> void:
 static func _set_catalog(data: Variant) -> bool:
 	if not (data is Dictionary and data.get("items") is Array):
 		return false
-	_items = data.items
-	_by_id.clear()
-	for it in _items:
-		_by_id[str(it.id)] = it
-	max_worn = int(data.get("max_worn", 4))
+	var item_list: Array = []
+	var index := {}
+	for it in data.items:
+		if not (it is Dictionary and it.get("id") is String and it.get("parts") is Array):
+			continue
+		if not index.has(it.id):
+			index[it.id] = it
+			item_list.append(it)
+	if index.is_empty():
+		return false
+	_items = item_list
+	_by_id = index
+	_meshes.clear()
+	_batches.clear()
+	max_worn = clampi(int(data.get("max_worn", 4)), 1, 12)
 	version += 1
 	return true
 
@@ -91,8 +107,46 @@ static func random_look() -> Array:
 	return out
 
 
+static func _load_art() -> void:
+	if _art_ready:
+		return
+	_art_ready = true
+	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string(BUNDLED))
+	if catalog is Dictionary and catalog.get("items") is Array:
+		for item in catalog.items:
+			if item is Dictionary and item.get("id") is String:
+				_stock[item.id] = item
+	var art: Variant = JSON.parse_string(FileAccess.get_file_as_string(REMODELS))
+	if art is Dictionary and int(art.get("revision", 0)) == 1 and art.get("models") is Dictionary:
+		_remodels = art.models
+
+
+static func _visual_parts(id: String, def: Dictionary) -> Array:
+	_load_art()
+	var stock: Dictionary = _stock.get(id, {})
+	for field in ["slot", "bone", "pos", "rot", "parts"]:
+		if stock.get(field) != def.get(field):
+			return def.get("parts", [])
+	var local: Variant = _remodels.get(id)
+	if local is Array and not local.is_empty():
+		return local
+	return def.get("parts", [])
+
+
+static func has_remodels(worn: Array) -> bool:
+	_ensure()
+	for value in worn:
+		var id := str(value)
+		var def: Dictionary = _by_id.get(id, {})
+		if not def.is_empty():
+			var parts := _visual_parts(id, def)
+			if _remodels.has(id) and parts == _remodels[id]:
+				return true
+	return false
+
+
 ## The 3D model of one accessory (unattached), or null for an unknown id.
-static func build(id: String) -> Node3D:
+static func build(id: String, animate := true) -> Node3D:
 	_ensure()
 	var def: Dictionary = _by_id.get(id, {})
 	if def.is_empty():
@@ -100,9 +154,142 @@ static func build(id: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = id
 	_place(root, def)
-	for p in def.get("parts", []):
-		_add_part(root, p)
+	var parts := _visual_parts(id, def)
+	if _remodels.has(id) and parts == _remodels[id]:
+		if not _batches.has(id):
+			var batch := _branch()
+			_collect(parts, batch, Transform3D.IDENTITY)
+			_pack(batch)
+			_batches[id] = batch
+		_emit_batch(root, _batches[id], animate)
+	else:
+		for i in parts.size():
+			if parts[i] is Dictionary:
+				_add_part(root, parts[i], "%s/%d" % [id, i], animate)
 	return root
+
+
+static func _branch(pose := Transform3D.IDENTITY, motion: Dictionary = {}) -> Dictionary:
+	return {"pose": pose, "motion": motion, "children": [], "facets": {}, "surfaces": []}
+
+
+static func _part_pose(p: Dictionary) -> Transform3D:
+	var degrees := _v3(p.get("rot", [0, 0, 0]))
+	return Transform3D(Basis.from_euler(degrees * (PI / 180.0)), _v3(p.get("pos", [0, 0, 0])))
+
+
+static func _collect(parts: Array, branch: Dictionary, accumulated: Transform3D) -> void:
+	for part in parts:
+		if not part is Dictionary:
+			continue
+		var p: Dictionary = part
+		var own := _part_pose(p)
+		var parent := branch
+		var t := accumulated * own
+		if p.get("anim") is Dictionary:
+			if not accumulated.is_equal_approx(Transform3D.IDENTITY):
+				var holder := _branch(accumulated)
+				parent.children.append(holder)
+				parent = holder
+			var moving := _branch(own, p.anim)
+			parent.children.append(moving)
+			parent = moving
+			t = Transform3D.IDENTITY
+		var shape := str(p.get("shape", "box"))
+		if shape == "group":
+			var children: Array = p.get("parts", [])
+			_collect(children, parent, t)
+			continue
+		var geo := _mesh(shape, p)
+		if geo == null:
+			continue
+		var color := str(p.get("color", "#ffffff"))
+		var rough := float(p.get("rough", 0.7))
+		var metal := float(p.get("metal", 0.0))
+		var glow := float(p.get("glow", 0.0))
+		var tint := Color(color).srgb_to_linear() if glow <= 0.0 else Color.WHITE
+		var material := _tinted_mat(rough, metal) if glow <= 0.0 else _mat(color, rough, metal, glow)
+		var shadow := bool(p.get("shadow", true))
+		var key := "%d:%s" % [material.get_instance_id(), str(shadow)]
+		if not parent.facets.has(key):
+			parent.facets[key] = {"material": material, "shadow": shadow, "parts": []}
+		parent.facets[key].parts.append([geo, t, tint])
+
+
+
+static func _pack(branch: Dictionary) -> void:
+	for piece: Dictionary in branch.facets.values():
+		var geo := _join_meshes(piece.parts)
+		if geo != null:
+			branch.surfaces.append({"mesh": geo, "material": piece.material, "shadow": piece.shadow})
+	branch.facets.clear()
+	for child: Dictionary in branch.children:
+		_pack(child)
+
+
+static func _join_meshes(pieces: Array) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for pair: Array in pieces:
+		var mesh: Mesh = pair[0]
+		var t: Transform3D = pair[1]
+		var color: Color = pair[2]
+		for s in mesh.get_surface_count():
+			var geometry := mesh.surface_get_arrays(s)
+			var points: PackedVector3Array = geometry[Mesh.ARRAY_VERTEX]
+			var directions: PackedVector3Array = geometry[Mesh.ARRAY_NORMAL]
+			if points.is_empty() or points.size() != directions.size():
+				continue
+			var offset := vertices.size()
+			for i in points.size():
+				vertices.append(t * points[i])
+				normals.append((t.basis * directions[i]).normalized())
+				colors.append(color)
+			var order: Variant = geometry[Mesh.ARRAY_INDEX]
+			if order is PackedInt32Array and not order.is_empty():
+				for index: int in order:
+					indices.append(offset + index)
+			else:
+				for index in points.size():
+					indices.append(offset + index)
+	if indices.is_empty():
+		return null
+	var cooked := []
+	cooked.resize(Mesh.ARRAY_MAX)
+	cooked[Mesh.ARRAY_VERTEX] = vertices
+	cooked[Mesh.ARRAY_NORMAL] = normals
+	cooked[Mesh.ARRAY_COLOR] = colors
+	cooked[Mesh.ARRAY_INDEX] = indices
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, cooked)
+	return out
+
+
+static func _emit_batch(parent: Node3D, branch: Dictionary, animate: bool) -> void:
+	for surface: Dictionary in branch.surfaces:
+		var node := MeshInstance3D.new()
+		node.mesh = surface.mesh
+		node.material_override = surface.material
+		if not surface.shadow:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(node)
+	for child: Dictionary in branch.children:
+		var node := Node3D.new()
+		node.transform = child.pose
+		parent.add_child(node)
+		_emit_batch(node, child, animate)
+		if animate and not child.motion.is_empty():
+			_start_motion(node, child.motion)
+
+
+static func _start_motion(node: Node3D, motion: Dictionary) -> void:
+	var start := _animate.bind(node, motion)
+	if node.is_inside_tree():
+		start.call()
+	else:
+		node.ready.connect(start, CONNECT_ONE_SHOT)
 
 
 static func _place(n: Node3D, p: Dictionary) -> void:
@@ -112,17 +299,22 @@ static func _place(n: Node3D, p: Dictionary) -> void:
 	n.rotation_degrees = Vector3(float(rot[0]), float(rot[1]), float(rot[2]))
 
 
-static func _add_part(parent: Node3D, p: Dictionary) -> void:
+static func _add_part(parent: Node3D, p: Dictionary, key: String, animate: bool) -> void:
 	var shape := str(p.get("shape", "box"))
 	var node: Node3D
 	if shape == "group":
 		node = Node3D.new()
-		for c in p.get("parts", []):
-			_add_part(node, c)
+		var children: Array = p.get("parts", [])
+		for i in children.size():
+			if children[i] is Dictionary:
+				_add_part(node, children[i], "%s/%d" % [key, i], animate)
 	else:
-		var mesh := _mesh(shape, p)
+		var mesh := _meshes.get(key) as Mesh
 		if mesh == null:
-			return
+			mesh = _mesh(shape, p)
+			if mesh == null:
+				return
+			_meshes[key] = mesh
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = _mat(str(p.get("color", "#ffffff")), float(p.get("rough", 0.7)), float(p.get("metal", 0.0)), float(p.get("glow", 0.0)))
@@ -131,8 +323,8 @@ static func _add_part(parent: Node3D, p: Dictionary) -> void:
 		node = mi
 	_place(node, p)
 	parent.add_child(node)
-	if p.get("anim") is Dictionary:
-		_animate(node, p.anim)
+	if animate and p.get("anim") is Dictionary:
+		_start_motion(node, p.anim)
 
 
 static func _mesh(shape: String, p: Dictionary) -> Mesh:
@@ -150,21 +342,23 @@ static func _mesh(shape: String, p: Dictionary) -> Mesh:
 			m.radius = float(p.get("r", 0.5))
 			m.height = float(p.get("h", m.radius * 2.0))
 			m.is_hemisphere = bool(p.get("half", false))
-			m.radial_segments = 24
-			m.rings = 12
+			m.radial_segments = clampi(int(p.get("segments", 24)), 8, 32)
+			m.rings = clampi(int(p.get("rings", 12)), 4, 16)
 			return m
 		"cylinder", "cone":
 			var m := CylinderMesh.new()
 			m.top_radius = 0.0 if shape == "cone" else float(p.get("top", 0.5))
 			m.bottom_radius = float(p.get("bottom", 0.5))
 			m.height = float(p.get("h", 1.0))
-			m.radial_segments = 24
+			m.radial_segments = clampi(int(p.get("segments", 24)), 8, 32)
 			return m
 		"torus":
 			var m := TorusMesh.new()
 			m.inner_radius = float(p.get("inner", 0.4))
 			m.outer_radius = float(p.get("outer", 0.5))
-			m.rings = 32
+			m.rings = clampi(int(p.get("rings", 32)), 8, 48)
+			if p.has("segments"):
+				m.ring_segments = clampi(int(p.segments), 6, 32)
 			return m
 		"capsule":
 			var m := CapsuleMesh.new()
@@ -176,12 +370,85 @@ static func _mesh(shape: String, p: Dictionary) -> Mesh:
 			if outline.size() < 3:
 				return null
 			return extrude_mesh(outline.map(func(a): return Vector2(float(a[0]), float(a[1]))), float(p.get("depth", 0.1)), float(p.get("bevel", 0.0)))
+		"loft":
+			return loft_mesh(p)
 		"tube":
 			var pts: Array = p.get("points", [])
 			if pts.size() < 2:
 				return null
 			return tube_mesh(pts.map(func(a): return _v3(a)), float(p.get("r", 0.1)), float(p.get("r_end", p.get("r", 0.1))))
 	return null
+
+
+static func loft_mesh(p: Dictionary) -> ArrayMesh:
+	var samples: Variant = p.get("rings")
+	if not (samples is Array and samples.size() >= 2 and samples.size() <= 32):
+		return null
+	var sections: Array[Vector3] = []
+	var centers: Array[Vector2] = []
+	var last := -INF
+	for sample in samples:
+		if not (sample is Array and sample.size() >= 3 and sample.size() <= 5):
+			return null
+		for coord in sample:
+			if not (coord is float or coord is int) or not is_finite(float(coord)) or absf(float(coord)) > 16.0:
+				return null
+		var y := float(sample[0])
+		var rx := float(sample[1])
+		var rz := float(sample[2])
+		if y <= last + 0.0001 or rx <= 0.0001 or rz <= 0.0001:
+			return null
+		last = y
+		sections.append(Vector3(rx, y, rz))
+		centers.append(Vector2(float(sample[3]) if sample.size() >= 4 else 0.0, float(sample[4]) if sample.size() >= 5 else 0.0))
+	var sides := clampi(int(p.get("segments", 20)), 8, 32)
+	var out := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var order := PackedInt32Array()
+	for ring in sections.size():
+		for side in sides:
+			var angle := TAU * float(side) / sides
+			var axis := Vector2(cos(angle), sin(angle))
+			var here := _loft_vertex(sections[ring], centers[ring], axis)
+			var before := maxi(0, ring - 1)
+			var after := mini(sections.size() - 1, ring + 1)
+			var up := _loft_vertex(sections[after], centers[after], axis) - _loft_vertex(sections[before], centers[before], axis)
+			var tangent := Vector3(-sections[ring].x * axis.y, 0, sections[ring].z * axis.x)
+			out.append(here)
+			normals.append(up.cross(tangent).normalized())
+	for ring in sections.size() - 1:
+		for side in sides:
+			var j := (side + 1) % sides
+			var a := ring * sides + side
+			var b := ring * sides + j
+			var c := (ring + 1) * sides + j
+			var d := (ring + 1) * sides + side
+			order.append_array(PackedInt32Array([a, b, d, b, c, d]))
+	if bool(p.get("caps", true)):
+		for end in [0, sections.size() - 1]:
+			var normal := Vector3.DOWN if end == 0 else Vector3.UP
+			var hub := out.size()
+			out.append(Vector3(centers[end].x, sections[end].y, centers[end].y))
+			normals.append(normal)
+			for side in sides:
+				out.append(out[end * sides + side])
+				normals.append(normal)
+			for side in sides:
+				var a := hub + 1 + side
+				var b := hub + 1 + (side + 1) % sides
+				order.append_array(PackedInt32Array([hub, b, a] if end == 0 else [hub, a, b]))
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = order
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _loft_vertex(section: Vector3, center: Vector2, axis: Vector2) -> Vector3:
+	return Vector3(center.x + section.x * axis.x, section.y, center.y + section.z * axis.y)
 
 
 ## A flat outline (x, y) pushed out `depth` along z (centered), its edge rounded
@@ -335,6 +602,19 @@ static func tube_mesh(points: Array, r0: float, r1: float, sides := 12, per_segm
 
 static func _v3(a: Array) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+static func _tinted_mat(rough: float, metal: float) -> StandardMaterial3D:
+	var key := "tinted|%.2f|%.2f" % [rough, metal]
+	if _mats.has(key):
+		return _mats[key]
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = rough
+	material.metallic = metal
+	_mats[key] = material
+	return material
 
 
 static func _mat(color: String, rough: float, metal: float, glow: float) -> StandardMaterial3D:

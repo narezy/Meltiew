@@ -158,12 +158,14 @@ func set_clothes(ids: Array) -> void:
 		_clothes.append(int(id))
 	var want := _clothes.duplicate()
 	_cloth_tex = {}
+	var avatar_ref: WeakRef = weakref(self)
 	for id in want:
 		AssetCache.fetch(ClothingLayout.image_ref(id), func(tex: Texture2D):
-			if _clothes != want:
-				return  # changed again meanwhile
-			_cloth_tex[id] = tex
-			_paint_clothes())
+			var target: MellyAvatar = avatar_ref.get_ref()
+			if not target or target._clothes != want:
+				return
+			target._cloth_tex[id] = tex
+			target._paint_clothes())
 	_paint_clothes()
 
 

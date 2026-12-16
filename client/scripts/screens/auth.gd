@@ -1,6 +1,9 @@
 extends Control
 ## Sign in / sign up screen.
 
+const Style := preload("res://scripts/screens/launch_style.gd")
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+
 var _mode := "login"
 var _tab_login: Button
 var _tab_register: Button
@@ -28,7 +31,9 @@ var _back: Button
 
 
 func _ready() -> void:
-	add_child(Backdrop.new())
+	theme = Chrome.theme()
+	set_meta("client_chrome", true)
+	add_child(Style.backdrop())
 	var content := Control.new()
 	content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(content)
@@ -43,33 +48,24 @@ func _ready() -> void:
 	margin.add_child(row)
 
 	# Left: brand + live Melly.
-	var left := UI.vbox(0)
+	var left := UI.vbox(10)
 	_left = left
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.1
 	row.add_child(left)
-	var brand := UI.hbox(14)
+	var brand := UI.hbox(12)
 	left.add_child(brand)
-	var mark := TextureRect.new()
-	mark.texture = load("res://assets/logo_mark.png")
-	mark.custom_minimum_size = Vector2(56, 56)
-	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	brand.add_child(mark)
-	brand.add_child(UI.label("meltiew", 40, UI.TEXT, "black"))
-	var tagline := UI.label(L.t("tagline"), 22, UI.MUTED)
+	brand.add_child(Style.mark(48))
+	brand.add_child(UI.label("meltiew", 36, Style.TEXT, "black"))
+	var tagline := UI.label(L.t("tagline"), 19, Style.MUTED)
+	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(tagline)
 	_stage = AvatarStage.new()
 	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage.auto_spin = 0.25
+	_stage.auto_spin = 0.0
 	left.add_child(_stage)
 	_stage.clicked.connect(func(): _stage.avatar.play("wave"))
-	_randomize_look()
-	var look_timer := Timer.new()
-	look_timer.wait_time = 3.5
-	look_timer.autostart = true
-	look_timer.timeout.connect(_randomize_look)
-	add_child(look_timer)
+	_stage.avatar.set_colors(Session.DEFAULT_COLORS.duplicate())
 
 	# Right: form card.
 	# Scrolls when the sign-up form is taller than the screen (short phones, keyboard up).
@@ -82,22 +78,26 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(center)
-	var card := UI.card(28, UI.CARD, 28)
-	card.custom_minimum_size.x = 470
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", Style.surface(Style.SURFACE, 22, Style.LINE, 7))
+	card.custom_minimum_size.x = 420
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_card = card
 	center.add_child(card)
 	var form := UI.vbox(14)
 	card.add_child(form)
 
-	var tabs := UI.hbox(6)
-	var tabs_bg := UI.card(6, UI.BG_2, 18)
-	tabs_bg.add_child(tabs)
-	form.add_child(tabs_bg)
+	var compact_brand := UI.hbox(10)
+	compact_brand.add_child(Style.mark(31))
+	compact_brand.add_child(UI.label("meltiew", 24, Style.TEXT, "black"))
+	form.add_child(compact_brand)
+	var tabs := UI.hbox(4)
+	form.add_child(tabs)
 	_tab_login = _make_tab(L.t("sign_in"), "login")
 	_tab_register = _make_tab(L.t("sign_up"), "register")
 	tabs.add_child(_tab_login)
 	tabs.add_child(_tab_register)
+	form.add_child(HSeparator.new())
 
 	# Fields come in pairs: stacked normally, side by side on short (phone) screens.
 	var pair1 := BoxContainer.new()
@@ -106,13 +106,13 @@ func _ready() -> void:
 		pr.add_theme_constant_override("separation", 14)
 		form.add_child(pr)
 		_pairs.append(pr)
-	_username = UI.input(L.t("username"))
+	_username = Chrome.field(L.t("username"))
 	_username.max_length = 20
 	pair1.add_child(_username)
-	_password = UI.input(L.t("password"), true)
+	_password = Chrome.field(L.t("password"), true)
 	_password.max_length = 128
 	pair2.add_child(_password)
-	_password2 = UI.input(L.t("password_repeat"), true)
+	_password2 = Chrome.field(L.t("password_repeat"), true)
 	_password2.max_length = 128
 	_password2_row = _password2
 	pair2.add_child(_password2)
@@ -125,21 +125,21 @@ func _ready() -> void:
 	_email_row = email_col
 	var email_box := UI.hbox(8)
 	email_col.add_child(email_box)
-	_email = UI.input(L.t("email"))
+	_email = Chrome.field(L.t("email"))
 	_email.max_length = 120
 	_email.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	email_box.add_child(_email)
-	_send_code = UI.button(L.t("send_code"), "ghost", 44)
+	_send_code = Chrome.button(L.t("send_code"), "surface", 36)
 	_send_code.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_send_code.pressed.connect(_on_send_code)
 	email_box.add_child(_send_code)
-	_code = UI.input(L.t("email_code"))
+	_code = Chrome.field(L.t("email_code"))
 	_code.max_length = 6
 	email_col.add_child(_code)
 	_fields = [pair1, pair2, email_col]
 	# Step 2: the birthday, on its own.
 	var bd := UI.vbox(6)
-	bd.add_child(UI.label(L.t("bd_label"), 15, UI.MUTED, "bold"))
+	bd.add_child(UI.label(L.t("bd_label"), 15, Style.MUTED, "bold"))
 	_birthday = BirthdayInput.new()
 	bd.add_child(_birthday)
 	_birthday_row = bd
@@ -149,13 +149,12 @@ func _ready() -> void:
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.visible = false
 	form.add_child(_error)
-	_submit = UI.button(L.t("sign_in"))
-	_submit.custom_minimum_size.y = 60
+	_submit = Chrome.button(L.t("sign_in"), "primary", 40)
 	form.add_child(_submit)
-	_back = UI.button(L.t("back"), "flat", 44)
+	_back = Chrome.button(L.t("back"), "flat", 34)
 	_back.pressed.connect(func(): _set_step(1))
 	form.add_child(_back)
-	_hint = UI.label("", 16, UI.MUTED)
+	_hint = UI.label("", 15, Style.MUTED)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	form.add_child(_hint)
@@ -164,14 +163,19 @@ func _ready() -> void:
 		# Phones in landscape are ~530 px tall at their UI size: drop Melly, put
 		# fields side by side, tighten the margins.
 		var vp := get_viewport_rect().size
-		var short := vp.y < 640.0
+		var short := vp.y < 620.0
+		var compact := short or vp.x < 840.0 or get_window().size.x < 820
+		var horizontal := 14 if compact else 36
+		for side in ["left", "right"]:
+			margin.add_theme_constant_override("margin_" + side, horizontal)
 		for side in ["top", "bottom"]:
-			margin.add_theme_constant_override("margin_" + side, 10 if short else (14 if vp.y < 760.0 else 36))
-		_left.visible = not short
-		_card.custom_minimum_size.x = minf(720.0, vp.x - 60.0) if short else 470.0
+			margin.add_theme_constant_override("margin_" + side, 12 if short else 34)
+		_left.visible = not compact
+		compact_brand.visible = compact and not short
+		_card.custom_minimum_size.x = minf(420.0, maxf(0.0, vp.x - 2 * horizontal))
 		for pr in _pairs:
-			pr.vertical = not short
-		form.add_theme_constant_override("separation", 10 if short else 14)
+			pr.vertical = not short or vp.x < 640.0
+		form.add_theme_constant_override("separation", 9 if short else 14)
 		_hint.visible = not short
 	get_viewport().size_changed.connect(fit)
 	fit.call()
@@ -180,11 +184,12 @@ func _ready() -> void:
 	for e in [_username, _password, _password2, _email, _code]:
 		e.text_submitted.connect(func(_t): _next_field(e))
 	_set_mode("login")
+	if not DisplayServer.is_touchscreen_available():
+		_username.grab_focus.call_deferred()
 
 
 func _make_tab(text: String, mode: String) -> Button:
-	var b := UI.button(text, "flat", 48)
-	b.theme_type_variation = "TabButton"
+	var b := Chrome.button(text, "tab", 38)
 	b.toggle_mode = true
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(func(): _set_mode(mode))
@@ -226,14 +231,11 @@ func _show_error(text: String) -> void:
 	_error.text = text
 	_error.visible = true
 	Sfx.play("error")
-	var t := create_tween()
-	var x := _error.position.x
-	for k in 4:
-		t.tween_property(_error, "position:x", x + (8 if k % 2 == 0 else -8), 0.04)
-	t.tween_property(_error, "position:x", x, 0.04)
 
 
 func _on_submit() -> void:
+	if _submit.disabled:
+		return
 	var username := _username.text.strip_edges()
 	var password := _password.text
 	var regex := RegEx.create_from_string("^[A-Za-z0-9_]{3,20}$")
@@ -280,6 +282,9 @@ func _on_submit() -> void:
 		return
 	_set_step(_step)
 	Session.set_auth(r.data.token, r.data.user)
+	if int(r.data.get("daily_bonus", 0)) > 0:
+		Session.set_meta("daily_bonus", int(r.data.daily_bonus))
+	Economy.record_daily_pieces(r.data)
 	Sfx.play("join")
 	UI.toast(L.t("welcome_name", [r.data.user.display_name]), "ok")
 	Busts.sync_my_render()
@@ -309,18 +314,3 @@ func _on_send_code() -> void:
 			return
 	_send_code.text = L.t("send_code")
 	_send_code.disabled = false
-
-
-func _randomize_look() -> void:
-	var colors := {}
-	var pal: Array = UI.SWATCHES
-	var skin: String = ["#f5f1ec", "#ffd9c2", "#e8b48f", "#b07852"].pick_random()
-	colors.head = skin
-	colors.arm_l = skin
-	colors.arm_r = skin
-	colors.torso = pal.pick_random()
-	var pants: String = pal.pick_random()
-	colors.leg_l = pants
-	colors.leg_r = pants
-	_stage.avatar.set_colors(colors)
-	_stage.avatar.set_accessories(Accessories.random_look())

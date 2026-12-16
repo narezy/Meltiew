@@ -277,6 +277,7 @@ func _on_message(m: Dictionary) -> void:
 			_refresh_players()
 		"wallet":
 			Economy.set_wallet(m.get("wallet", {}))
+			Economy.record_daily_pieces(m, true)
 		"badge":
 			hud.badge_popup(m.get("badge", {}))
 		"look":
@@ -288,11 +289,13 @@ func _on_message(m: Dictionary) -> void:
 			elif int(u.id) == my_id:
 				# A place's Appearance (or a profile change): only this game's Melly, not the saved avatar.
 				player.avatar.apply_user(u)
+				Economy.sync_plus_presence(u.get("meltiew_plus"))
 			_refresh_players()
 		"chat":
 			var id := int(m.id)
 			var is_me := id == my_id
-			hud.add_chat(str(m.name), str(m.m), UI.ACCENT if is_me else UI.MINT, str(m.get("role", "")))
+			var plus: bool = UI.has_plus(m) if m.has("meltiew_plus") else UI.has_plus(users.get(id, {}))
+			hud.add_chat(str(m.name), str(m.m), UI.ACCENT if is_me else UI.MINT, str(m.get("role", "")), plus)
 			if is_me:
 				_my_bubble.show_text(str(m.m))
 			elif remotes.has(id):
@@ -417,6 +420,8 @@ func _on_welcome(m: Dictionary) -> void:
 	_joined = true
 	server_info = m.server
 	my_id = int(m.you)
+	Economy.sync_plus_presence(m.get("meltiew_plus"))
+	Economy.announce_daily_pieces()
 	for id in remotes.keys():
 		_remove_remote(id)
 	users.clear()

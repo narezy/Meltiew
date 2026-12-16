@@ -14,6 +14,9 @@ static func fetch(ref: String, done: Callable) -> void:
 	if _streams.has(ref):
 		done.call(_streams[ref])
 		return
+	if Api.offline:
+		done.call(null)
+		return
 	if _waiting.has(ref):
 		_waiting[ref].append(done)
 		return

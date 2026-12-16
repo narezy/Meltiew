@@ -78,6 +78,7 @@ for (const cat of order) {
       for (const [k, p] of props) {
         const notes = [];
         if (p.readonly) notes.push('read-only');
+        if (p.ref_class) notes.push(`link to [${p.ref_class}](#${p.ref_class.toLowerCase()})`);
         if (p.min !== undefined) notes.push(`min ${p.min}`);
         if (p.max !== undefined) notes.push(`max ${p.max}`);
         out.push(`| ${k} | ${fmtType(p.type)} | ${fmtDefault(p.default).replace(/\|/g, '\\|')} | ${notes.join(', ')} |`);

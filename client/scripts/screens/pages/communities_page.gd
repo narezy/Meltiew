@@ -4,6 +4,9 @@ extends VBoxContainer
 ## orbs). Opening one shows its channels (a chat that refreshes itself), members
 ## with their roles, its places, and for its managers the settings.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+const VisitRewards := preload("res://scripts/ui/studio_visit_rewards.gd")
+
 const COLORS := ["#b79cff", "#7ee0c3", "#4cc9f0", "#ffb86b", "#ff8fb1", "#ffd166", "#9d7bff", "#6bd6a5"]
 const PERMS := ["manage", "moderate", "places", "post", "bank"]
 const POLL_SEC := 3.0
@@ -21,12 +24,15 @@ var _list: VBoxContainer
 var _search_timer: Timer
 var _content: VBoxContainer
 var _tab_buttons := {}
+var _list_revision := 0
+var _open_revision := 0
+var _query := ""
 
 
 func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 16)
+	add_theme_constant_override("separation", 12)
 	_poll = Timer.new()
 	_poll.wait_time = POLL_SEC
 	_poll.timeout.connect(_poll_messages)
@@ -40,7 +46,7 @@ func _menu() -> Node:
 
 func refresh() -> void:
 	if _c.is_empty():
-		_show_list()
+		_load_list()
 	else:
 		open_community(int(_c.id))
 
@@ -49,41 +55,62 @@ func _clear() -> void:
 	_poll.stop()
 	for ch in get_children():
 		if ch != _poll:
+			remove_child(ch)
 			ch.queue_free()
 
 
 # --- the list ------------------------------------------------------------------------
 
 func _show_list() -> void:
+	_open_revision += 1
 	_clear()
 	_c = {}
-	var head := UI.hbox(16)
+	var head := UI.hbox(14)
 	var title := UI.vbox(2)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_child(UI.label(L.t("nav_communities"), 34, UI.TEXT, "black"))
-	var sub := UI.label(L.t("cm_sub"), 19, UI.MUTED)
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_child(sub)
+	title.add_child(Chrome.label(L.t("nav_communities"), 31, Chrome.TEXT, "black"))
+	title.add_child(Chrome.prose(L.t("cm_sub")))
 	head.add_child(title)
-	var make := UI.button(L.t("cm_create"), "primary", 52)
+	var make := Chrome.button("+  " + L.t("cm_create"), "primary", 38)
+	make.name = "CreateCommunity"
+	make.accessibility_name = L.t("cm_create_title")
 	make.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	make.pressed.connect(_create_sheet)
 	head.add_child(make)
 	add_child(head)
+	add_child(HSeparator.new())
 
-	_search = UI.input(L.t("cm_search"))
-	add_child(_search)
+	var tools := UI.hbox(10)
+	var search_box := UI.hbox(7)
+	search_box.custom_minimum_size.x = 280
+	search_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_box.size_flags_stretch_ratio = 1.0
+	search_box.add_child(Icon.make("search", 17, Chrome.MUTED))
+	_search = Chrome.field(L.t("cm_search"))
+	_search.name = "CommunitySearch"
+	_search.text = _query
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	search_box.add_child(_search)
+	tools.add_child(search_box)
+	tools.add_child(UI.spacer())
+	add_child(tools)
 	_search_timer = Timer.new()
 	_search_timer.one_shot = true
-	_search_timer.wait_time = 0.35
+	_search_timer.wait_time = 0.3
 	_search_timer.timeout.connect(_load_list)
 	add_child(_search_timer)
-	_search.text_changed.connect(func(_t): _search_timer.start())
+	_search.text_changed.connect(func(t):
+		_query = t
+		_list_revision += 1
+		_search_timer.start())
+	_search.text_submitted.connect(func(_t):
+		_search_timer.stop()
+		_load_list())
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_list = UI.vbox(10)
+	_list = UI.vbox(6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
 	add_child(scroll)
@@ -91,37 +118,57 @@ func _show_list() -> void:
 
 
 func _load_list() -> void:
-	if not is_instance_valid(_list):
+	if not is_instance_valid(_list) or not _list.is_inside_tree() or not is_instance_valid(_search):
 		return
-	for ch in _list.get_children():
+	_list_revision += 1
+	var revision := _list_revision
+	var target := _list
+	var query := _search.text.strip_edges()
+	for ch in target.get_children():
+		target.remove_child(ch)
 		ch.queue_free()
-	_list.add_child(Loading.spinner(30))
-	var text := _search.text.strip_edges()
+	target.add_child(Loading.spinner(22, Chrome.ACCENT))
 	var mine: Array = []
-	if text == "":
+	if query.is_empty():
 		var rm := await Api.request("GET", "/api/communities/mine")
+		if not _current_list(target, revision):
+			return
 		if rm.ok:
 			mine = rm.data.get("communities", [])
 			_price = rm.data.get("price", _price)
-	var r := await Api.request("GET", "/api/communities?q=" + text.uri_encode())
-	if not is_instance_valid(_list) or text != _search.text.strip_edges():
+	var r := await Api.request("GET", "/api/communities?q=" + query.uri_encode())
+	if not _current_list(target, revision):
 		return
-	for ch in _list.get_children():
+	for ch in target.get_children():
+		target.remove_child(ch)
 		ch.queue_free()
 	if not mine.is_empty():
-		_list.add_child(UI.label(L.t("cm_mine"), 18, UI.MUTED, "bold"))
+		target.add_child(Chrome.label(L.t("cm_mine"), 16, Chrome.TEXT, "bold"))
 		for c in mine:
-			_list.add_child(_card(c))
-	var found: Array = r.data.get("communities", []) if r.ok else []
+			target.add_child(_card(c))
+		target.add_child(HSeparator.new())
+	target.add_child(Chrome.label(L.t("cm_found") if not query.is_empty() else L.t("cm_popular"), 16, Chrome.TEXT, "bold"))
+	if not r.ok:
+		var failure := UI.hbox(9)
+		var message := Chrome.prose(r.message if not r.message.is_empty() else L.t("load_failed"))
+		message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		failure.add_child(message)
+		var retry := Chrome.button(L.t("retry"))
+		retry.pressed.connect(_load_list)
+		failure.add_child(retry)
+		target.add_child(failure)
+		return
+	var found: Array = r.data.get("communities", [])
 	var mine_ids := mine.map(func(c): return int(c.id))
 	found = found.filter(func(c): return not (int(c.id) in mine_ids))
-	_list.add_child(UI.label(L.t("cm_found") if text != "" else L.t("cm_popular"), 18, UI.MUTED, "bold"))
 	if found.is_empty():
-		var e := UI.label(L.t("cm_none"), 17, UI.MUTED)
-		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_list.add_child(e)
+		target.add_child(Chrome.prose(L.t("cm_none" if query.is_empty() else "cm_none_search")))
 	for c in found:
-		_list.add_child(_card(c))
+		target.add_child(_card(c))
+
+
+func _current_list(target: VBoxContainer, revision: int) -> bool:
+	return is_inside_tree() and revision == _list_revision and is_instance_valid(target) and target == _list and target.is_inside_tree()
 
 
 ## The four roles every community starts with are shown in the app's language.
@@ -131,7 +178,7 @@ static func role_name(n: Variant) -> String:
 
 
 static func emblem(c: Dictionary, px := 56) -> Control:
-	var p := UI.card(0, Color(str(c.get("color", "#b79cff"))), int(px * 0.3))
+	var p := Chrome.card(0, Color(str(c.get("color", "#b79cff"))), mini(7, int(px * 0.2)))
 	p.custom_minimum_size = Vector2(px, px)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,98 +191,105 @@ static func emblem(c: Dictionary, px := 56) -> Control:
 
 
 func _card(c: Dictionary) -> Control:
-	var card := UI.card(14, UI.CARD, 20)
-	var row := UI.hbox(14)
+	var card := Chrome.card(9)
+	var row := UI.hbox(12)
 	card.add_child(row)
-	row.add_child(emblem(c))
+	row.add_child(emblem(c, 42))
 	var col := UI.vbox(2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := UI.label(str(c.name), 21, UI.TEXT, "bold")
+	var n := Chrome.label(str(c.name), 17, Chrome.TEXT, "bold")
 	n.clip_text = true
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(n)
 	var line := L.t("cm_members", [int(c.get("members", 0))])
 	if c.has("role_name"):
 		line += " · " + role_name(c.role_name)
-	col.add_child(UI.label(line, 16, UI.MUTED))
+	col.add_child(Chrome.prose(line, 14))
 	row.add_child(col)
-	UI.on_tap(card, func(): open_community(int(c.id)))
+	row.add_child(Chrome.label("›", 24, Chrome.QUIET, "bold"))
+	Chrome.tap(card, func(): open_community(int(c.id)), str(c.name))
 	return card
 
 
 func _create_sheet() -> void:
-	var s := Economy._sheet(self, L.t("cm_create"))
+	var s := Economy._sheet(self, L.t("cm_create_title"), 510.0)
 	var layer: CanvasLayer = s[0]
 	var v: VBoxContainer = s[1]
-	var name := UI.input(L.t("cm_name"))
+	var name := Chrome.field(L.t("cm_name"))
 	name.max_length = 40
+	v.add_child(Chrome.label(L.t("cm_name"), 14, Chrome.TEXT, "bold"))
 	v.add_child(name)
 	var desc := TextEdit.new()
+	desc.accessibility_name = L.t("cm_desc")
 	desc.placeholder_text = L.t("cm_desc")
-	desc.custom_minimum_size.y = 90
+	desc.custom_minimum_size.y = 64
 	desc.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(desc)
-	var color := [COLORS[randi() % COLORS.size()]]
+	var color := [COLORS[0]]
 	v.add_child(_swatches(color))
-	var hint := UI.label(L.t("cm_price_hint"), 15, UI.MUTED)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(hint)
-	var row := UI.hbox(8)
+	v.add_child(HSeparator.new())
+	v.add_child(Chrome.prose(L.t("cm_price_hint"), 14))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
+	var prices: Array[Button] = []
+	var busy := [false]
 	for cur in ["pieces", "orbs"]:
-		var b := UI.button("", "primary" if cur == "pieces" else "ghost", 52)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var inner := UI.hbox(6)
-		inner.set_anchors_preset(Control.PRESET_CENTER)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ink: Color = UI.TEXT if cur == "orbs" else Color("#1d1a26")
-		inner.add_child(UI.label(L.t("cm_create_for"), 17, ink, "bold"))
-		inner.add_child(Economy.price_tag({cur: int(_price.get(cur, 0))}, 17, cur, ink))
-		b.custom_minimum_size.x = 200
-		var center := CenterContainer.new()
-		center.set_anchors_preset(Control.PRESET_FULL_RECT)
-		center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		center.add_child(inner)
-		b.add_child(center)
+		var amount := int(_price.get(cur, 0))
+		var unit := L.t("eco_" + cur)
+		var b := Chrome.button("%s · %d" % [unit, amount], "surface", 36)
+		b.disabled = true
 		b.pressed.connect(func():
+			if busy[0] or name.text.strip_edges().is_empty():
+				return
+			busy[0] = true
+			for other in prices:
+				other.disabled = true
 			var r := await Api.request("POST", "/api/communities", {"name": name.text.strip_edges(), "description": desc.text.strip_edges(), "color": color[0], "currency": cur})
 			if not r.ok:
 				UI.toast(r.message, "error")
+				if is_instance_valid(layer):
+					busy[0] = false
+					for other in prices:
+						other.disabled = name.text.strip_edges().is_empty()
 				return
 			if r.data.has("wallet"):
 				Economy.set_wallet(r.data.wallet)
-			layer.queue_free()
+			if not is_inside_tree():
+				return
+			if is_instance_valid(layer):
+				layer.queue_free()
 			UI.toast(L.t("cm_created"), "ok")
 			open_community(int(r.data.community.id)))
 		row.add_child(b)
+		prices.append(b)
 	v.add_child(row)
+	name.text_changed.connect(func(value):
+		for b in prices:
+			b.disabled = busy[0] or value.strip_edges().is_empty())
+	name.grab_focus.call_deferred()
 
 
 func _swatches(picked: Array) -> Control:
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	var buttons: Array = []
+	flow.add_theme_constant_override("h_separation", 7)
+	var group := ButtonGroup.new()
 	for col in COLORS:
-		var b := Button.new()
+		var b := Chrome.button("", "surface", 29)
 		b.toggle_mode = true
-		b.set_meta("pad_focus", true)
-		b.focus_mode = Controls.focus_mode()
-		b.custom_minimum_size = Vector2(40, 40)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(col)
-		sb.set_corner_radius_all(20)
-		var on := sb.duplicate() as StyleBoxFlat
-		on.set_border_width_all(4)
-		on.border_color = UI.TEXT
+		b.button_group = group
+		b.tooltip_text = col
+		b.accessibility_name = col
+		b.custom_minimum_size.x = 29
+		var sb := Chrome.box(Color(col), 5, 0, 0, Color.TRANSPARENT)
+		var on := Chrome.box(Color(col), 5, 0, 0, Chrome.TEXT)
+		on.set_border_width_all(3)
 		for st in ["normal", "hover"]:
 			b.add_theme_stylebox_override(st, sb)
 		b.add_theme_stylebox_override("pressed", on)
 		b.add_theme_stylebox_override("hover_pressed", on)
-		b.button_pressed = col == picked[0]
-		b.pressed.connect(func():
-			picked[0] = col
-			for o in buttons:
-				o.button_pressed = o == b)
-		buttons.append(b)
+		b.set_pressed_no_signal(col == picked[0])
+		b.pressed.connect(func(): picked[0] = col)
 		flow.add_child(b)
 	return flow
 
@@ -243,12 +297,15 @@ func _swatches(picked: Array) -> Control:
 # --- one community ---------------------------------------------------------------------
 
 func open_community(id: int) -> void:
+	_open_revision += 1
+	var revision := _open_revision
 	var r := await Api.request("GET", "/api/communities/%d" % id)
-	if not is_inside_tree():
+	if not is_inside_tree() or revision != _open_revision:
 		return
 	if not r.ok:
 		UI.toast(r.message, "error")
-		_show_list()
+		if not _c.is_empty():
+			_show_list()
 		return
 	var switching := _c.is_empty() or int(_c.id) != id
 	_c = r.data.community
@@ -269,51 +326,55 @@ func _can(perm: String) -> bool:
 func _render_community() -> void:
 	_clear()
 	var head := UI.hbox(14)
-	var back := UI.button("", "ghost", 52)
-	back.custom_minimum_size.x = 52
-	var bi := Icon.make("back", 24, UI.TEXT)
+	var back := Chrome.button("", "surface", 36)
+	back.accessibility_name = L.t("back")
+	back.tooltip_text = back.accessibility_name
+	back.custom_minimum_size.x = 36
+	var bi := Icon.make("back", 18, Chrome.TEXT)
 	bi.set_anchors_preset(Control.PRESET_CENTER)
-	bi.position -= Vector2(12, 12)
+	bi.position -= Vector2(9, 9)
 	back.add_child(bi)
 	back.pressed.connect(_show_list)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(back)
-	head.add_child(emblem(_c, 64))
+	head.add_child(emblem(_c, 50))
 	var col := UI.vbox(2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := UI.label(str(_c.name), 28, UI.TEXT, "black")
+	var n := UI.label(str(_c.name), 28, Chrome.TEXT, "black")
 	n.clip_text = true
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(n)
 	var line := L.t("cm_members", [int(_c.members)])
 	if _c.get("owner") is Dictionary:
 		line += " · " + L.t("cm_by", [str(_c.owner.display_name)])
-	col.add_child(UI.label(line, 16, UI.MUTED))
+	col.add_child(Chrome.prose(line, 14))
 	head.add_child(col)
 	var me := _me()
 	if me.is_empty():
 		if bool(_c.get("banned", false)):
 			head.add_child(UI.label(L.t("cm_banned"), 16, UI.PINK, "bold"))
 		else:
-			var join := UI.button(L.t("cm_join"), "mint", 50)
+			var join := Chrome.button(L.t("cm_join"), "primary", 36)
 			join.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			join.pressed.connect(func(): _act("POST", "/api/communities/%d/join" % int(_c.id)))
 			head.add_child(join)
 	elif int(me.rank) < 255:
-		var leave := UI.button(L.t("cm_leave"), "ghost", 50)
+		var leave := Chrome.button(L.t("cm_leave"), "ghost", 36)
 		leave.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		leave.pressed.connect(func():
-			if await UI.confirm(self, L.t("cm_leave_q"), str(_c.name), L.t("cm_leave")):
+			if await Chrome.confirm(self, L.t("cm_leave_q"), str(_c.name), L.t("cm_leave")):
 				_act("POST", "/api/communities/%d/leave" % int(_c.id)))
 		head.add_child(leave)
 	add_child(head)
 	if str(_c.get("description", "")) != "":
-		var d := UI.label(str(_c.description), 17, UI.MUTED)
+		var d := UI.label(str(_c.description), 17, Chrome.MUTED)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.max_lines_visible = 3
 		add_child(d)
 
-	var tabs := UI.hbox(8)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 8)
+	tabs.add_theme_constant_override("v_separation", 6)
 	_tab_buttons = {}
 	var list := [["channels", L.t("cm_channels")], ["members", L.t("cm_people")], ["places", L.t("cm_places")]]
 	# Members see the bank (the balance comes with the community only for them).
@@ -322,8 +383,7 @@ func _render_community() -> void:
 	if _can("manage"):
 		list.append(["settings", L.t("cm_settings")])
 	for t in list:
-		var b := UI.button(t[1], "flat", 44)
-		b.theme_type_variation = "ChipButton"
+		var b := Chrome.button(t[1], "tab", 36)
 		b.toggle_mode = true
 		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(func(): _set_tab(t[0]))
@@ -339,7 +399,10 @@ func _render_community() -> void:
 
 
 func _act(method: String, path: String, body: Variant = null) -> bool:
+	var revision := _open_revision
 	var r := await Api.request(method, path, body)
+	if not is_inside_tree() or revision != _open_revision:
+		return false
 	if not r.ok:
 		UI.toast(r.message, "error")
 		return false
@@ -357,6 +420,7 @@ func _set_tab(t: String) -> void:
 	for k in _tab_buttons:
 		_tab_buttons[k].button_pressed = k == t
 	for ch in _content.get_children():
+		_content.remove_child(ch)
 		ch.queue_free()
 	match t:
 		"channels":
@@ -383,8 +447,7 @@ func _channels_tab() -> void:
 	chips.add_theme_constant_override("h_separation", 6)
 	chips.add_theme_constant_override("v_separation", 6)
 	for ch in channels:
-		var b := UI.button("# " + str(ch.name), "flat", 38)
-		b.theme_type_variation = "ChipButton"
+		var b := Chrome.button("# " + str(ch.name), "tab", 34)
 		b.toggle_mode = true
 		b.button_pressed = int(ch.id) == _channel
 		b.add_theme_font_size_override("font_size", 16)
@@ -395,7 +458,7 @@ func _channels_tab() -> void:
 		chips.add_child(b)
 	_content.add_child(chips)
 
-	var box := UI.card(12, UI.BG_2, 18)
+	var box := Chrome.card(12, Chrome.INK)
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.add_child(box)
 	_msg_scroll = ScrollContainer.new()
@@ -410,16 +473,16 @@ func _channels_tab() -> void:
 	var ch_now: Dictionary = channels.filter(func(ch): return int(ch.id) == _channel)[0]
 	var me := _me()
 	if me.is_empty():
-		_content.add_child(UI.label(L.t("cm_join_to_write"), 16, UI.MUTED))
+		_content.add_child(UI.label(L.t("cm_join_to_write"), 16, Chrome.MUTED))
 	elif not _can("post") or int(me.rank) < int(ch_now.post_rank):
-		_content.add_child(UI.label(L.t("cm_cant_write"), 16, UI.MUTED))
+		_content.add_child(UI.label(L.t("cm_cant_write"), 16, Chrome.MUTED))
 	else:
 		var row := UI.hbox(8)
-		var input := UI.input(L.t("cm_write", [str(ch_now.name)]))
+		var input := Chrome.field(L.t("cm_write", [str(ch_now.name)]))
 		input.max_length = 1000
 		input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(input)
-		var send := UI.button(L.t("send"), "primary", 56)
+		var send := Chrome.button(L.t("send"), "primary", 36)
 		row.add_child(send)
 		var go := func():
 			var text := input.text.strip_edges()
@@ -445,7 +508,7 @@ func _load_messages() -> void:
 		return
 	var list: Array = r.data.get("messages", []) if r.ok else []
 	if list.is_empty():
-		var e := UI.label(L.t("cm_no_messages"), 16, UI.MUTED)
+		var e := UI.label(L.t("cm_no_messages"), 16, Chrome.MUTED)
 		e.name = "Empty"
 		_msgs.add_child(e)
 	_add_messages(list)
@@ -489,19 +552,19 @@ func _message_row(m: Dictionary) -> Control:
 	var top := UI.hbox(8)
 	var nr := UI.name_row(u, 16)
 	top.add_child(nr)
-	top.add_child(UI.label(UI.relative_time(float(m.created_at)), 13, UI.MUTED))
+	top.add_child(UI.label(UI.relative_time(float(m.created_at)), 13, Chrome.MUTED))
 	col.add_child(top)
 	UI.on_tap(nr, func(): _menu().show_profile(str(u.username)))
-	var body := UI.label(str(m.body), 17, UI.TEXT)
+	var body := UI.label(str(m.body), 17, Chrome.TEXT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(body)
 	row.add_child(col)
 	var mine := int(u.id) == int(Session.user.get("id", -1))
 	if mine or _can("moderate"):
-		var del := UI.button("✕", "flat", 28)
+		var del := Chrome.button("✕", "flat", 28)
 		del.custom_minimum_size.x = 30
 		del.add_theme_font_size_override("font_size", 13)
-		del.add_theme_color_override("font_color", UI.MUTED)
+		del.add_theme_color_override("font_color", Chrome.MUTED)
 		del.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		del.tooltip_text = L.t("delete")
 		del.pressed.connect(func():
@@ -536,14 +599,14 @@ func _members_tab() -> void:
 	var my_rank := int(_me().get("rank", 0))
 	for m in (r.data.get("members", []) if r.ok else []):
 		var role: Dictionary = roles.get(int(m.role_id), {"name": "?", "rank": 0})
-		var card := UI.card(12, UI.CARD, 18)
+		var card := Chrome.card(12, Chrome.PANEL)
 		var row := UI.hbox(12)
 		card.add_child(row)
 		row.add_child(UI.avatar_badge(m, 46))
 		var col := UI.vbox(2)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(UI.name_row(m, 18))
-		col.add_child(UI.label("@" + str(m.username), 14, UI.MUTED))
+		col.add_child(UI.label("@" + str(m.username), 14, Chrome.MUTED))
 		row.add_child(col)
 		var above := int(role.rank) < my_rank and int(m.id) != int(Session.user.get("id", -1))
 		if _can("manage") and above:
@@ -559,15 +622,15 @@ func _members_tab() -> void:
 				UI.toast(L.t("saved") if rr.ok else rr.message, "ok" if rr.ok else "error"))
 			row.add_child(pick)
 		else:
-			row.add_child(UI.label(role_name(role.name), 16, UI.ACCENT if int(role.rank) >= 200 else UI.MUTED, "bold"))
+			row.add_child(UI.label(role_name(role.name), 16, Chrome.ACCENT if int(role.rank) >= 200 else Chrome.MUTED, "bold"))
 		if _can("moderate") and above:
 			for ban in [false, true]:
-				var b := UI.button(L.t("cm_ban") if ban else L.t("cm_remove"), "danger" if ban else "ghost", 44)
+				var b := Chrome.button(L.t("cm_ban") if ban else L.t("cm_remove"), "danger" if ban else "surface", 36)
 				var uid2 := int(m.id)
 				var who := str(m.display_name)
 				b.pressed.connect(func():
 					var q := L.t("cm_ban_q", [who]) if ban else L.t("cm_remove_q", [who])
-					if not await UI.confirm(self, q, L.t("cm_ban_text") if ban else "", L.t("cm_ban") if ban else L.t("cm_remove"), true):
+					if not await Chrome.confirm(self, q, L.t("cm_ban_text") if ban else "", L.t("cm_ban") if ban else L.t("cm_remove"), true):
 						return
 					var rr := await Api.request("DELETE", "/api/communities/%d/members/%d%s" % [int(_c.id), uid2, "?ban=1" if ban else ""])
 					if rr.ok:
@@ -583,7 +646,7 @@ func _members_tab() -> void:
 
 func _places_tab() -> void:
 	if _can("places"):
-		var make := UI.button(L.t("cm_new_place"), "primary", 48)
+		var make := Chrome.button(L.t("cm_new_place"), "primary", 36)
 		make.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		make.pressed.connect(func():
 			var r := await Api.request("POST", "/api/studio/places", {"name": str(_c.name), "community_id": int(_c.id)})
@@ -608,10 +671,17 @@ func _places_tab() -> void:
 		return
 	var places: Array = r.data.get("places", []) if r.ok else []
 	if places.is_empty():
-		flow.add_child(UI.label(L.t("cm_no_places"), 17, UI.MUTED))
+		flow.add_child(UI.label(L.t("cm_no_places"), 17, Chrome.MUTED))
 	for p in places:
 		var pid := str(p.id)
-		flow.add_child(HomePage.place_card(p, func(): _menu().open_place(pid)))
+		var card := HomePage.place_card(p, func(): _menu().open_place(pid))
+		if _can("bank") and VisitRewards.eligible_root(p):
+			var column := UI.vbox(5)
+			column.add_child(card)
+			column.add_child(VisitRewards.entry(self, p))
+			flow.add_child(column)
+		else:
+			flow.add_child(card)
 
 
 # --- bank -------------------------------------------------------------------------------
@@ -634,28 +704,28 @@ func _bank_tab() -> void:
 	for ch in v.get_children():
 		ch.queue_free()
 	if not r.ok:
-		v.add_child(UI.label(r.message, 16, UI.MUTED))
+		v.add_child(UI.label(r.message, 16, Chrome.MUTED))
 		return
 	var bank := int(r.data.get("bank", 0))
-	var head := UI.card(16, UI.CARD, 18)
+	var head := Chrome.card(14, Chrome.PANEL)
 	var hv := UI.vbox(4)
 	head.add_child(hv)
 	var bal := UI.hbox(10)
 	bal.add_child(Icon.make("piece", 34, Economy.PIECE_COLOR))
-	bal.add_child(UI.label(str(bank), 34, UI.TEXT, "black"))
+	bal.add_child(UI.label(str(bank), 34, Chrome.TEXT, "black"))
 	hv.add_child(bal)
-	var about := UI.label(L.t("cm_bank_about"), 15, UI.MUTED)
+	var about := UI.label(L.t("cm_bank_about"), 15, Chrome.MUTED)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hv.add_child(about)
 	v.add_child(head)
 
 	if r.data.get("can_pay", false) and bank > 0:
-		v.add_child(UI.label(L.t("cm_bank_pay"), 20, UI.TEXT, "bold"))
+		v.add_child(UI.label(L.t("cm_bank_pay"), 20, Chrome.TEXT, "bold"))
 		var mr := await Api.request("GET", "/api/communities/%d/members" % cid)
 		if not is_instance_valid(v):
 			return
 		var amounts := {}
-		var pay := UI.button(L.t("cm_bank_pay"), "primary", 50)
+		var pay := Chrome.button(L.t("cm_bank_pay"), "primary", 36)
 		pay.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var update_total := func():
 			var total := 0
@@ -695,16 +765,23 @@ func _bank_tab() -> void:
 				pay.disabled = false)
 		v.add_child(pay)
 
-	v.add_child(UI.label(L.t("cm_bank_history"), 20, UI.TEXT, "bold"))
+	v.add_child(UI.label(L.t("cm_bank_history"), 20, Chrome.TEXT, "bold"))
 	var log: Array = r.data.get("log", [])
 	if log.is_empty():
-		v.add_child(UI.label(L.t("cm_bank_empty"), 16, UI.MUTED))
+		v.add_child(UI.label(L.t("cm_bank_empty"), 16, Chrome.MUTED))
 	for e in log:
 		var row := UI.hbox(10)
 		var delta := int(e.get("delta", 0))
 		var who: Variant = e.get("user")
-		var what := L.t("cm_bank_sale") if str(e.get("reason", "")) == "gamepass_sale" else L.t("cm_bank_payout", [str(who.display_name) if who is Dictionary else "?"])
-		var l := UI.label(what, 16, UI.TEXT)
+		var what := ""
+		match str(e.get("reason", "")):
+			"gamepass_sale":
+				what = L.t("cm_bank_sale")
+			"visit_reward":
+				what = L.t("visit_rewards")
+			_:
+				what = L.t("cm_bank_payout", [str(who.display_name) if who is Dictionary else "?"])
+		var l := UI.label(what, 16, Chrome.TEXT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		row.add_child(UI.label(("+" if delta > 0 else "") + str(delta), 17, UI.MINT if delta > 0 else UI.PINK, "black"))
@@ -725,10 +802,10 @@ func _settings_tab() -> void:
 	var cid := int(_c.id)
 
 	# Name, description, color.
-	var info := UI.card(16, UI.CARD, 20)
+	var info := Chrome.card(14, Chrome.PANEL)
 	var iv := UI.vbox(10)
 	info.add_child(iv)
-	var name := UI.input(L.t("cm_name"))
+	var name := Chrome.field(L.t("cm_name"))
 	name.text = str(_c.name)
 	name.max_length = 40
 	iv.add_child(name)
@@ -739,7 +816,7 @@ func _settings_tab() -> void:
 	iv.add_child(desc)
 	var color := [str(_c.get("color", COLORS[0]))]
 	iv.add_child(_swatches(color))
-	var save := UI.button(L.t("save"), "primary", 48)
+	var save := Chrome.button(L.t("save"), "primary", 36)
 	save.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	save.pressed.connect(func():
 		if await _act("PATCH", "/api/communities/%d" % cid, {"name": name.text.strip_edges(), "description": desc.text, "color": color[0]}):
@@ -748,14 +825,14 @@ func _settings_tab() -> void:
 	v.add_child(info)
 
 	# Roles.
-	v.add_child(UI.label(L.t("cm_roles"), 20, UI.TEXT, "bold"))
-	var rh := UI.label(L.t("cm_roles_hint"), 14, UI.MUTED)
+	v.add_child(UI.label(L.t("cm_roles"), 20, Chrome.TEXT, "bold"))
+	var rh := UI.label(L.t("cm_roles_hint"), 14, Chrome.MUTED)
 	rh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(rh)
 	for role in _c.get("roles", []):
 		v.add_child(_role_row(role, my_rank))
 	var add_row := UI.hbox(8)
-	var rname := UI.input(L.t("cm_role_name"))
+	var rname := Chrome.field(L.t("cm_role_name"))
 	rname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_row.add_child(rname)
 	var rrank := SpinBox.new()
@@ -764,23 +841,23 @@ func _settings_tab() -> void:
 	rrank.value = 50
 	rrank.prefix = L.t("cm_rank")
 	add_row.add_child(rrank)
-	var radd := UI.button(L.t("cm_add"), "ghost", 52)
+	var radd := Chrome.button(L.t("cm_add"), "ghost", 36)
 	radd.pressed.connect(func(): _act("POST", "/api/communities/%d/roles" % cid, {"name": rname.text.strip_edges(), "rank": int(rrank.value), "perms": ["post"]}))
 	add_row.add_child(radd)
 	v.add_child(add_row)
 
 	# Channels.
-	v.add_child(UI.label(L.t("cm_channels"), 20, UI.TEXT, "bold"))
+	v.add_child(UI.label(L.t("cm_channels"), 20, Chrome.TEXT, "bold"))
 	var chans: Array = _c.get("channels", [])
 	for i in chans.size():
 		var ch: Dictionary = chans[i]
 		var row := UI.hbox(8)
-		var cn := UI.label("# " + str(ch.name), 17, UI.TEXT, "bold")
+		var cn := UI.label("# " + str(ch.name), 17, Chrome.TEXT, "bold")
 		cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(cn)
 		# Order in the list: up and down one place.
 		for step in [-1, 1]:
-			var mv := UI.button("▲" if step < 0 else "▼", "ghost", 44)
+			var mv := Chrome.button("▲" if step < 0 else "▼", "ghost", 36)
 			mv.custom_minimum_size.x = 44
 			mv.tooltip_text = L.t("cm_move_up" if step < 0 else "cm_move_down")
 			mv.disabled = i + step < 0 or i + step >= chans.size()
@@ -796,27 +873,27 @@ func _settings_tab() -> void:
 		var chid := int(ch.id)
 		pr.value_changed.connect(func(val): Api.request("PATCH", "/api/communities/%d/channels/%d" % [cid, chid], {"post_rank": int(val)}))
 		row.add_child(pr)
-		var del := UI.button("✕", "ghost", 44)
+		var del := Chrome.button("✕", "ghost", 36)
 		del.custom_minimum_size.x = 48
 		del.pressed.connect(func():
-			if await UI.confirm(self, L.t("cm_delete_channel_q", [str(ch.name)]), "", L.t("delete"), true):
+			if await Chrome.confirm(self, L.t("cm_delete_channel_q", [str(ch.name)]), "", L.t("delete"), true):
 				_act("DELETE", "/api/communities/%d/channels/%d" % [cid, chid]))
 		row.add_child(del)
 		v.add_child(row)
 	var cadd_row := UI.hbox(8)
-	var cname := UI.input(L.t("cm_channel_name"))
+	var cname := Chrome.field(L.t("cm_channel_name"))
 	cname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cadd_row.add_child(cname)
-	var cadd := UI.button(L.t("cm_add"), "ghost", 52)
+	var cadd := Chrome.button(L.t("cm_add"), "ghost", 36)
 	cadd.pressed.connect(func(): _act("POST", "/api/communities/%d/channels" % cid, {"name": cname.text.strip_edges()}))
 	cadd_row.add_child(cadd)
 	v.add_child(cadd_row)
 
 	if my_rank >= 255:
-		var del := UI.button(L.t("cm_delete"), "danger", 48)
+		var del := Chrome.button(L.t("cm_delete"), "danger", 36)
 		del.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		del.pressed.connect(func():
-			if await UI.confirm(self, L.t("cm_delete_q", [str(_c.name)]), L.t("cm_delete_text"), L.t("delete"), true):
+			if await Chrome.confirm(self, L.t("cm_delete_q", [str(_c.name)]), L.t("cm_delete_text"), L.t("delete"), true):
 				var r := await Api.request("DELETE", "/api/communities/%d" % cid)
 				if r.ok:
 					_show_list()
@@ -826,20 +903,20 @@ func _settings_tab() -> void:
 
 
 func _role_row(role: Dictionary, my_rank: int) -> Control:
-	var card := UI.card(12, UI.BG_2, 16)
+	var card := Chrome.card(12, Chrome.INK)
 	var col := UI.vbox(8)
 	card.add_child(col)
 	var editable := int(role.rank) < my_rank
 	var top := UI.hbox(8)
-	var rn := UI.label("%s  ·  %s%d" % [role_name(role.name), L.t("cm_rank"), int(role.rank)], 17, UI.TEXT, "bold")
+	var rn := UI.label("%s  ·  %s%d" % [role_name(role.name), L.t("cm_rank"), int(role.rank)], 17, Chrome.TEXT, "bold")
 	rn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(rn)
 	var rid := int(role.id)
 	if editable and int(role.rank) > 1:
-		var del := UI.button("✕", "ghost", 38)
+		var del := Chrome.button("✕", "ghost", 38)
 		del.custom_minimum_size.x = 42
 		del.pressed.connect(func():
-			if await UI.confirm(self, L.t("cm_delete_role_q", [role_name(role.name)]), L.t("cm_delete_role_text"), L.t("delete"), true):
+			if await Chrome.confirm(self, L.t("cm_delete_role_q", [role_name(role.name)]), L.t("cm_delete_role_text"), L.t("delete"), true):
 				_act("DELETE", "/api/communities/%d/roles/%d" % [int(_c.id), rid]))
 		top.add_child(del)
 	col.add_child(top)
@@ -848,7 +925,7 @@ func _role_row(role: Dictionary, my_rank: int) -> Control:
 	chips.add_theme_constant_override("v_separation", 6)
 	var have: Array = role.get("perms", []).duplicate()
 	for p in PERMS:
-		var b := UI.button(L.t("cm_perm_" + p), "flat", 36)
+		var b := Chrome.button(L.t("cm_perm_" + p), "flat", 36)
 		b.theme_type_variation = "ChipButton"
 		b.toggle_mode = true
 		b.button_pressed = p in have

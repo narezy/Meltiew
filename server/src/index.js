@@ -92,7 +92,19 @@ export function startServer({ port = PORT, host = HOST, dbFile = DB_FILE, render
         const row = placeRow.get(id);
         return !!row && store.canSee(row.parent_id ? placeRow.get(row.parent_id) : row, user, api.isFriend);
       },
-      visit: (id, userId) => store.recordVisit(placeRow.get(id)?.parent_id || id, userId),
+      visit: (id, userId, admittedAt) => {
+        const studioRow = placeRow.get(id);
+        const root = studioRow?.parent_id || id;
+        const first = store.recordVisit(root, userId);
+        if (studioRow) {
+          try {
+            store.recordVisitReward?.(root, userId, admittedAt);
+          } catch (e) {
+            log(`visit reward not recorded for ${root}: ${e.message}`);
+          }
+        }
+        return first;
+      },
       datastore: (placeId, serverId, op) => datastore.handle(placeId, serverId, op),
       // Players leaving during shutdown may arrive after the database closed.
       playtime: (id, userId, ms) => {

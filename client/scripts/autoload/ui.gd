@@ -10,6 +10,7 @@ const TEXT := Color("#f4f1ec")
 const MUTED := Color("#9d96b0")
 const ACCENT := Color("#b89cff")
 const ACCENT_DARK := Color("#8f6ff0")
+const PLUS_TINT := Color("#c2acd9")
 const MINT := Color("#7ee0c3")
 const PINK := Color("#ff8fb1")
 const DANGER := Color("#ff6b7a")
@@ -46,7 +47,7 @@ func _ready() -> void:
 	_fade_layer.layer = 100
 	add_child(_fade_layer)
 	_fade = ColorRect.new()
-	_fade.color = BG
+	_fade.color = Color("#17161a")
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.modulate.a = 0.0
@@ -153,16 +154,17 @@ func goto(path: String) -> void:
 
 func toast(text: String, kind := "info") -> void:
 	var panel := PanelContainer.new()
-	var sb := _box(CARD_2, 14, 18, 12)
-	sb.border_width_left = 4
-	sb.border_color = {"error": DANGER, "ok": MINT}.get(kind, ACCENT)
+	var chrome: Variant = _client_chrome(get_tree().current_scene)
+	var sb: StyleBoxFlat = chrome.box(chrome.PANEL, 7, 13, 9) if chrome != null else _box(CARD_2, 14, 18, 12)
+	sb.border_width_left = 3 if chrome != null else 4
+	sb.border_color = ({"error": chrome.DANGER, "ok": Color("#a3baab")}.get(kind, chrome.ACCENT) if chrome != null else {"error": DANGER, "ok": MINT}.get(kind, ACCENT))
 	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 10
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := label(text, 19)
+	var l := label(text, 15, chrome.TEXT) if chrome != null else label(text, 19)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 280
+	l.custom_minimum_size.x = minf(280.0, get_viewport().get_visible_rect().size.x - 26.0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(l)
 	_toast_box.add_child(panel)
@@ -313,7 +315,19 @@ static func image_from(bytes: PackedByteArray) -> Image:
 	return img if err == OK else null
 
 
+func _client_chrome(parent: Node) -> Variant:
+	var node := parent
+	while is_instance_valid(node):
+		if node.has_meta("client_chrome"):
+			return load("res://scripts/ui/client_chrome.gd")
+		node = node.get_parent()
+	return null
+
+
 func confirm(parent: Node, title: String, text: String, ok_text := "", danger := false) -> bool:
+	var chrome: Variant = _client_chrome(parent)
+	if chrome != null:
+		return await chrome.confirm(parent, title, text, ok_text, danger)
 	if ok_text == "":
 		ok_text = L.t("yes")
 	var layer := CanvasLayer.new()
@@ -626,36 +640,61 @@ func role_badge(u: Dictionary, size := 13) -> Control:
 	return l
 
 
-## Display name with the role badge next to it.
-func name_row(u: Dictionary, size := 20, color := TEXT, weight := "bold") -> HBoxContainer:
-	var row := hbox(8)
+func has_plus(user: Dictionary) -> bool:
+	return user.get("meltiew_plus", null) is bool and user.meltiew_plus
+
+
+func plus_badge(user: Dictionary, size := 11) -> Label:
+	if not has_plus(user):
+		return null
+	var mark := label("M+", size, PLUS_TINT, "black")
+	mark.name = "MeltiewPlusBadge"
+	mark.accessibility_name = "Meltiew+"
+	mark.tooltip_text = "Meltiew+"
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#302934")
+	frame.border_color = Color("#51445e")
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(4)
+	frame.content_margin_left = 4
+	frame.content_margin_right = 4
+	frame.content_margin_top = 1
+	frame.content_margin_bottom = 1
+	mark.add_theme_stylebox_override("normal", frame)
+	return mark
+
+
+func nickname_label(row: Control) -> Label:
+	return row.get_node_or_null("DisplayName") as Label
+
+
+func name_row(u: Dictionary, size := 20, color := TEXT, weight := "bold", show_role := true) -> HBoxContainer:
+	var row := hbox(6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mark := plus_badge(u, maxi(10, size - 5))
+	if mark:
+		row.add_child(mark)
 	var n := label(str(u.get("display_name", "?")), size, color, weight)
+	n.name = "DisplayName"
 	row.add_child(n)
-	var badge := role_badge(u, maxi(11, size - 7))
-	if badge:
-		row.add_child(badge)
+	if show_role:
+		var badge := role_badge(u, maxi(11, size - 7))
+		if badge:
+			row.add_child(badge)
 	return row
 
 
 ## Report dialog: pick a reason, optional details, sends to the admin queue.
 ## `about` = {"place_id": ...} or {"comment_id": ...} reports that instead of the player.
 func report(parent: Node, u: Dictionary, about := {}) -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	parent.add_child(layer)
-	var dim := ColorRect.new()
-	dim.theme = theme
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(center)
-	var c := card(26, CARD, 26)
-	c.custom_minimum_size.x = 480
-	center.add_child(c)
-	var v := vbox(12)
+	var chrome: Variant = load("res://scripts/ui/client_chrome.gd")
+	var sheet: Array = chrome.dialog(parent, 480.0, 76)
+	var layer: CanvasLayer = sheet[0]
+	var dim: Control = sheet[1]
+	var c: PanelContainer = sheet[2]
+	var v := vbox(10)
 	c.add_child(v)
 	var title := L.t("report_title", [u.get("display_name", "")])
 	var reasons := ["chat", "name", "avatar", "cheating", "other"]
@@ -665,44 +704,46 @@ func report(parent: Node, u: Dictionary, about := {}) -> void:
 	elif about.has("comment_id"):
 		title = L.t("report_comment_title")
 		reasons = ["comment", "chat", "other"]
-	var t := label(title, 24, TEXT, "black")
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(t)
+	v.add_child(chrome.prose(title, 21, chrome.TEXT, "black"))
 	var reason := [reasons[0]]
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 8)
-	v.add_child(chips)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.add_theme_constant_override("v_separation", 4)
+	v.add_child(tabs)
+	var group := ButtonGroup.new()
 	for r in reasons:
-		var b := button(L.t("report_" + r), "flat", 42)
-		b.theme_type_variation = "ChipButton"
+		var b: Button = chrome.button(L.t("report_" + r), "tab", 34)
 		b.toggle_mode = true
-		b.button_pressed = r == reason[0]
-		b.add_theme_font_size_override("font_size", 16)
-		b.pressed.connect(func():
-			reason[0] = r
-			for other in chips.get_children():
-				other.button_pressed = other == b)
-		chips.add_child(b)
-	var details := input(L.t("report_details"))
+		b.button_group = group
+		b.set_pressed_no_signal(r == reason[0])
+		b.pressed.connect(func(): reason[0] = r)
+		tabs.add_child(b)
+	var details: LineEdit = chrome.field(L.t("report_details"))
 	details.max_length = 300
 	v.add_child(details)
-	var row := hbox(10)
+	v.add_child(HSeparator.new())
+	var row := hbox(8)
+	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
-	var cancel_b := button(L.t("cancel"), "ghost")
-	cancel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cancel_b: Button = chrome.button(L.t("cancel"))
+	chrome.escape(cancel_b)
 	cancel_b.pressed.connect(layer.queue_free)
 	row.add_child(cancel_b)
-	var send := button(L.t("report_send"), "danger")
-	send.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var send: Button = chrome.button(L.t("report_send"), "danger")
 	send.pressed.connect(func():
 		send.disabled = true
 		var body := {"user_id": u.get("id"), "reason": reason[0], "details": details.text}
 		body.merge(about)
 		var r := await Api.request("POST", "/api/report", body)
 		toast(str(r.data.get("message", L.t("done"))) if r.ok else r.message, "ok" if r.ok else "error")
-		layer.queue_free())
+		if is_instance_valid(layer):
+			if r.ok:
+				layer.queue_free()
+			else:
+				send.disabled = false)
 	row.add_child(send)
+	close_outside(dim, c, layer.queue_free)
+	cancel_b.grab_focus.call_deferred()
 
 
 ## Space taken by notches, rounded corners and system bars, in UI units:

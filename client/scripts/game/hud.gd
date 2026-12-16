@@ -852,7 +852,7 @@ func _make_badges() -> void:
 		vp.queue_free()
 
 
-func add_chat(author: String, text: String, color := UI.TEXT, role := "") -> void:
+func add_chat(author: String, text: String, color := UI.TEXT, role := "", plus := false) -> void:
 	var safe := text.replace("[", "[lb]")
 	var bb := ""
 	if author != "":
@@ -861,7 +861,8 @@ func add_chat(author: String, text: String, color := UI.TEXT, role := "") -> voi
 		if _badges.has(role):
 			var tex: Texture2D = _badges[role]
 			badge = " [img=%dx%d]%s[/img]" % [tex.get_width(), tex.get_height(), tex.resource_path]
-		bb = "[b][color=#%s]%s[/color][/b]%s[b][color=#%s]:[/color][/b] %s" % [
+		var marker := "[font_size=12][color=#%s][b]M+[/b][/color][/font_size] " % UI.PLUS_TINT.to_html(false) if plus else ""
+		bb = marker + "[b][color=#%s]%s[/color][/b]%s[b][color=#%s]:[/color][/b] %s" % [
 			color.to_html(false), author.replace("[", "[lb]"), badge, color.to_html(false), safe]
 	else:
 		bb = "[color=#%s][i]%s[/i][/color]" % [UI.MUTED.lightened(0.25).to_html(false), safe]

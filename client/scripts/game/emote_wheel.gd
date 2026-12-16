@@ -10,8 +10,15 @@ const ITEMS := [
 ]
 const RADIUS := 150.0
 const BTN := 92.0
+const RoundPaint := preload("res://scripts/ui/round_button_paint.gd")
+const BUTTON_FILL := Color(0.125, 0.125, 0.141, 0.96)
+const BUTTON_HOVER := Color("#2a292e")
+const BUTTON_PRESSED := Color("#333139")
+const BUTTON_BORDER := Color(0.392, 0.380, 0.427, 0.72)
+const BUTTON_FOCUS := Color("#b49bd1")
 
 var _items: Array[Control] = []
+var _animations: Array[Tween] = []
 var _labels := {}  # emote -> Label
 ## A place's EmoteOverrides: emote -> [title, animation].
 var overrides := {}
@@ -34,16 +41,7 @@ func _ready() -> void:
 		b.focus_mode = Controls.focus_mode()
 		b.custom_minimum_size = Vector2(BTN, BTN)
 		b.size = Vector2(BTN, BTN)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(UI.BG_2, 0.92)
-		sb.set_corner_radius_all(int(BTN / 2))
-		sb.set_border_width_all(2)
-		sb.border_color = Color(1, 1, 1, 0.14)
-		var sb_hi := sb.duplicate()
-		sb_hi.bg_color = UI.ACCENT_DARK
-		b.add_theme_stylebox_override("normal", sb)
-		for st in ["hover", "pressed", "hover_pressed", "focus"]:
-			b.add_theme_stylebox_override(st, sb_hi)
+		RoundPaint.apply(b, BUTTON_FILL, BUTTON_BORDER, 1.5, BUTTON_HOVER, BUTTON_PRESSED, BUTTON_FOCUS)
 		var ic := Icon.make(it[1], 34)
 		ic.position = Vector2((BTN - 34) / 2.0, 16)
 		b.add_child(ic)
@@ -66,11 +64,7 @@ func _ready() -> void:
 	center.focus_mode = Control.FOCUS_NONE
 	center.custom_minimum_size = Vector2(70, 70)
 	center.size = Vector2(70, 70)
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color(UI.CARD_2, 0.95)
-	csb.set_corner_radius_all(35)
-	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		center.add_theme_stylebox_override(st, csb)
+	RoundPaint.apply(center, BUTTON_HOVER, BUTTON_BORDER, 1.5, BUTTON_PRESSED, BUTTON_FILL, BUTTON_FOCUS)
 	var x := Icon.make("close", 24)
 	x.position = Vector2(23, 23)
 	center.add_child(x)
@@ -94,6 +88,7 @@ func set_overrides(o: Dictionary) -> void:
 
 
 func open() -> void:
+	_stop_animations()
 	visible = true
 	_layout()
 	set_meta("on_back", close)
@@ -104,14 +99,23 @@ func open() -> void:
 		c.pivot_offset = c.size / 2.0
 		c.modulate.a = 0.0
 		var t := c.create_tween().set_parallel()
+		_animations.append(t)
 		t.tween_property(c, "scale", Vector2.ONE, 0.22).set_delay(i * 0.02).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(c, "modulate:a", 1.0, 0.12).set_delay(i * 0.02)
 
 
 func close() -> void:
+	_stop_animations()
 	if visible and is_inside_tree():
 		get_viewport().gui_release_focus()
 	visible = false
+
+
+func _stop_animations() -> void:
+	for animation in _animations:
+		if animation.is_valid():
+			animation.kill()
+	_animations.clear()
 
 
 func _layout() -> void:

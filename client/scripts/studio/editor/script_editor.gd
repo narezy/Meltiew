@@ -8,9 +8,9 @@ signal closed(id: String)
 const KEYWORDS := ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while", "continue", "export", "type", "typeof"]
 const GLOBALS := ["game", "workspace", "script", "Instance", "Vector3", "Vector2", "Color3", "UDim", "UDim2", "TweenInfo", "Enum", "task", "wait", "print", "warn", "require", "tick", "time", "Strings", "math", "string", "table", "coroutine", "pairs", "ipairs", "next", "select", "tostring", "tonumber", "pcall", "error", "assert", "setmetatable", "getmetatable", "os", "utf8", "bit32", "buffer"]
 const MEMBERS := [
-	"Parent", "Name", "ClassName", "FindFirstChild", "FindFirstChildOfClass", "FindFirstChildWhichIsA", "FindFirstAncestor", "WaitForChild", "GetChildren", "GetDescendants",
-	"IsA", "IsDescendantOf", "Destroy", "Clone", "ClearAllChildren", "GetPropertyChangedSignal", "GetFullName", "SetAttribute", "GetAttribute",
-	"Connect", "Once", "Wait", "Disconnect", "Changed", "ChildAdded", "ChildRemoved", "Destroying",
+	"Parent", "Name", "ClassName", "FindFirstChild", "FindFirstChildOfClass", "FindFirstChildWhichIsA", "FindFirstAncestor", "FindFirstAncestorOfClass", "FindFirstAncestorWhichIsA", "WaitForChild", "GetChildren", "GetDescendants",
+	"IsA", "IsAncestorOf", "IsDescendantOf", "Destroy", "Clone", "ClearAllChildren", "GetPropertyChangedSignal", "GetFullName", "SetAttribute", "GetAttribute", "GetAttributes", "GetAttributeChangedSignal", "GetExtentsSize", "TranslateBy",
+	"Connect", "Once", "Wait", "Disconnect", "Changed", "AttributeChanged", "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "Destroying",
 	"GetService", "Players", "LocalPlayer", "PlayerAdded", "PlayerRemoving", "GetPlayers", "GetPlayerFromCharacter", "GetPlayerByUserId", "Character", "CharacterAdded", "Kick", "LoadCharacter", "Teleport",
 	"Humanoid", "Health", "MaxHealth", "WalkSpeed", "JumpPower", "TakeDamage", "Died", "HealthChanged",
 	"Touched", "TouchEnded", "Position", "Rotation", "Size", "Color", "Transparency", "Anchored", "CanCollide", "Material", "Shape",

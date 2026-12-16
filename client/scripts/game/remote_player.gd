@@ -14,6 +14,7 @@ var current_anim := ""
 var pinned: Variant = null
 var _snaps: Array = []  # [local_ms, pos, yaw, anim]
 var _name_tag: Label3D
+var _plus_tag: Label3D
 var _role_tag: Label3D
 var _bubble: GameBubble
 var _talk: Sprite3D
@@ -38,6 +39,18 @@ func _ready() -> void:
 	_name_tag.outline_modulate = Color(0.08, 0.07, 0.1, 0.85)
 	_name_tag.pixel_size = 0.0045
 	add_child(_name_tag)
+	_plus_tag = Label3D.new()
+	_plus_tag.name = "MeltiewPlusBadge"
+	_plus_tag.position.y = _name_tag.position.y
+	_plus_tag.billboard = _name_tag.billboard
+	_plus_tag.text = "M+"
+	_plus_tag.font = UI.font_bold
+	_plus_tag.font_size = 27
+	_plus_tag.modulate = UI.PLUS_TINT
+	_plus_tag.outline_size = 11
+	_plus_tag.outline_modulate = _name_tag.outline_modulate
+	_plus_tag.pixel_size = _name_tag.pixel_size
+	add_child(_plus_tag)
 	_role_tag = Label3D.new()
 	_role_tag.position.y = 2.52
 	_role_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -58,9 +71,18 @@ func refresh_look() -> void:
 		avatar.apply_user(user)
 	if _name_tag:
 		_name_tag.text = str(user.get("display_name", "?"))
+		var plus := UI.has_plus(user)
+		_plus_tag.visible = plus and not _dead
+		if plus:
+			var title_width := _name_tag.font.get_string_size(_name_tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _name_tag.font_size).x
+			var badge_width := _plus_tag.font.get_string_size(_plus_tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, _plus_tag.font_size).x
+			_name_tag.offset.x = (badge_width + 10.0) * 0.5
+			_plus_tag.offset.x = -(title_width + 10.0) * 0.5
+		else:
+			_name_tag.offset = Vector2.ZERO
 	if _role_tag:
 		var role := str(user.get("role", "user"))
-		_role_tag.visible = role == "owner" or role == "admin"
+		_role_tag.visible = not _dead and (role == "owner" or role == "admin")
 		_role_tag.text = L.t("role_" + role) if _role_tag.visible else ""
 		_role_tag.modulate = Color("#ffd166") if role == "owner" else UI.MINT
 
@@ -117,6 +139,7 @@ func shatter() -> void:
 	Ragdoll.spawn(get_parent(), avatar.global_transform, avatar.get_colors())
 	avatar.visible = false
 	_name_tag.visible = false
+	_plus_tag.visible = false
 	_role_tag.visible = false
 
 
@@ -126,9 +149,11 @@ func _process(delta: float) -> void:
 	# Name tags ride on the head (lower when sitting) and step aside for a chat bubble.
 	var top := avatar.top_y() - global_position.y
 	_name_tag.position.y = top + 0.3
+	_plus_tag.position.y = _name_tag.position.y
 	_role_tag.position.y = top + 0.52
 	var talking := _bubble.visible
 	_name_tag.transparency = 1.0 if talking else 0.0
+	_plus_tag.transparency = _name_tag.transparency
 	_role_tag.transparency = 1.0 if talking else 0.0
 	if not _snaps.is_empty():
 		var render_t := Time.get_ticks_msec() - DELAY_MS

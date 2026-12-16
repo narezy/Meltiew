@@ -8,7 +8,7 @@
 
 [![Website](https://img.shields.io/badge/meltiew.narez.xyz-play-b79cff?style=for-the-badge&logo=googlechrome&logoColor=white)](https://meltiew.narez.xyz)
 [![Telegram](https://img.shields.io/badge/Telegram-@meltiew-26a5e4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/meltiew)
-[![Download](https://img.shields.io/badge/Download-1.6.1-7ee0c3?style=for-the-badge&logo=godotengine&logoColor=white)](https://github.com/narezy/Meltiew/tree/download)
+[![Download](https://img.shields.io/badge/Download-1.9.2-7ee0c3?style=for-the-badge&logo=godotengine&logoColor=white)](https://github.com/narezy/Meltiew/tree/download)
 
 ![Android](https://img.shields.io/badge/Android-3ddc84?logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-0078d4?logo=windows&logoColor=white)
@@ -73,7 +73,7 @@ News, sneak peeks and chatting live in [**@meltiew**](https://t.me/meltiew).
 <summary><b>Melly & shop</b></summary>
 
 - Paint every body part, pick a face, stack accessories
-- Shop with try-on: pay with **pieces** or free **orbs** (daily visits and quests)
+- Shop with try-on: use **pieces** (daily sign-in and creator rewards) or **orbs** (daily visits and quests)
 - 3D avatar on your web profile
 
 </details>
@@ -122,6 +122,12 @@ cd server && npm ci && npm start   # http://127.0.0.1:7350
 npm test
 ```
 
+Run `node tools/preview.mjs` from the checkout for seeded local website and Linux client previews with a fresh account and isolated data. Try the linked attachments on the cable in Preview Courtyard. The launcher prints the command for the latest available local 1.9.2 revision (r5, then r4, r3 or r2). Press Ctrl+C to stop the server. For just the native Home screen, run `node tools/preview.mjs --menu`: it starts the local server and opens the client with a disposable signed-in demo profile. Add `--lang=ru` to open in Russian. The demo has sample friends, communities, wardrobe and a mock wallet; nothing touches a real account. R4 adds an accessory sample outfit so the new 3D models are visible immediately in Avatar; it does not replace existing outfit IDs, faces, the base avatar, or uploaded clothing.
+
+In r5, open the Pieces balance to see the daily grant and Meltiew+. Add `--plus-demo` to the website preview or to `--menu` to try an active Plus account in the disposable preview. Studio has sample place visit rewards for both a personal wallet and a community bank. Use `--check` to verify the preview stack without opening a window.
+
+Pieces grant 2 on the first sign-in or game entry of the UTC day, or 12 with Meltiew+ (a same-day upgrade grants only the difference on the next entry). Existing balances and Orbs are unchanged. Studio creators can claim 1 Piece per 2 admitted visits, at most one per account and root place per UTC day; one leftover visit carries over. Community places pay their existing bank. Play scripts can check the server-set `Player.HasMeltiewPlus` boolean. Plus terms cost 100 RUB per month or 700 RUB per year, prepaid and renewed manually. [Payment configuration and verification](docs/meltiew-plus-payments.md) describes the default-off live checkout and locally emulated provider tests.
+
 On a VPS (Ubuntu + nginx, as root). Running it again updates the code and keeps the database:
 
 ```bash
@@ -146,7 +152,13 @@ godot --headless --export-release "Windows" export/windows/Meltiew.exe
 godot --headless --export-release "Linux"   export/linux/Meltiew.x86_64
 ```
 
-New release: bump `LATEST_CLIENT` in `server/src/version.js` and older apps will ask to update.
+To edit a local `.melt` file in Studio without logging in, pass its absolute path after `--`. Use a copy when experimenting; **Save** (Ctrl+S) writes that file, and **Test** still runs the place locally. Publishing and remote assets are unavailable in this mode.
+
+```bash
+godot --path client -- --studio-local=/absolute/path/to/Copy.melt
+```
+
+For online release, publish matching builds and deploy the accompanying server together. The server rejects clients newer than `LATEST_CLIENT` and uses that version as its new minimum for multiplayer.
 
 </details>
 

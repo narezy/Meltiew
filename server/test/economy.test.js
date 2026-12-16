@@ -102,7 +102,7 @@ test('quests: three a day, claim only when done', async () => {
 test('payments: signed callback credits pieces once; bad signatures are refused', async () => {
   const secret = 'test-secret';
   app.db.prepare("INSERT OR REPLACE INTO config (key, value) VALUES ('rollypay_secret', ?), ('rollypay_api_key', 'k')").run(secret);
-  // Payments are created against RollyPay; here we add the row the way createPayment does.
+  const starting = (await call('GET', '/api/me/wallet', null, users.creator)).data.wallet.pieces;
   app.db.prepare("INSERT INTO payments (id, user_id, pack_id, pieces, amount, status, created_at) VALUES ('mptest', ?, 'p110', 110, '99.00', 'created', ?)").run(ids.creator, Date.now());
   const body = JSON.stringify({ event_type: 'payment.paid', payment_id: 'pay_1', order_id: 'mptest', status: 'paid', amount: '99.00', currency: 'RUB' });
   const ts = String(Math.floor(Date.now() / 1000));
@@ -114,7 +114,7 @@ test('payments: signed callback credits pieces once; bad signatures are refused'
   r = await call('POST', '/api/payments/rollypay/callback', body, null, { 'x-timestamp': ts, 'x-signature': sig });
   assert.equal(r.status, 200);
   r = await call('GET', '/api/me/wallet', null, users.creator);
-  assert.equal(r.data.wallet.pieces, 110);
+  assert.equal(r.data.wallet.pieces, starting + 110);
   r = await call('GET', '/api/pay/mptest', null, users.creator);
   assert.equal(r.data.status, 'paid');
 });

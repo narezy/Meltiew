@@ -38,6 +38,12 @@ end)
 | Output (bottom) | Prints, warnings and errors from scripts, and syntax errors while you type. |
 | Properties (right) | Everything about the selected objects. Select several to edit them together. |
 
+On a narrow screen, use **View** to show Explorer or Properties one at a time. Open Output separately when you need it. **Reset layout** restores the default panels.
+
+Use **Edit → Arrange** to frame the selection, align the centers of two or more objects, or space three or more evenly along an axis.
+
+Use **Insert → Quick Insert** (`Ctrl+K` or the toolbar **+**) to search by class or category. Choose a result with the arrow keys and press Enter to insert it.
+
 ### Camera and selection
 
 | Do | How |
@@ -87,6 +93,21 @@ Studio saves by itself every two minutes. A dot next to the name means there are
 - **Insert → Text3D** puts a floating label in the world. `Billboard` makes it always face the camera. Write `$key` as its text to show a [translation](strings.md).
 - The sun and light follow `Lighting.ClockTime` (0 to 24).
 
+## Ladders and tiled images
+
+- **Ladder** belongs in the 3D world. Use Scale to fit it to a wall or platform, and change RungSpacing in Properties to set the distance between rungs. It is climbable by default; walk into it during Test to try it.
+- **Texture** belongs under a block-shaped part. Select the part, insert a Texture, and choose an uploaded image in its Texture property. Set Face, then adjust StudsPerTileU and StudsPerTileV to size each repeat in studs. OffsetStudsU and OffsetStudsV move the pattern. Use a Decal instead if you want one image stretched across the face.
+
+## Attachments and Beams
+
+1. Select two parts, two existing Attachments, or one of each. Choose **Edit → Arrange → Connect with Beam**. Studio puts an Attachment on each selected part that needs one and links the pair in one undo step.
+2. Select an Attachment in Explorer. Its `Position` and `Orientation` are local to its parent part, so moving or rotating that part carries the attachment and the end of the Beam with it. Alt-click a locator to select it in the view, and press F to focus it.
+3. To change either end, select the Beam and open **References** in Properties. Choose `Attachment0` or `Attachment1` and pick an Attachment in Workspace, or clear the link. A Beam with a missing end is hidden. Adjust its widths, curves, end colors or optional repeating texture in Properties.
+
+Use **Insert → Insert Child** (Ctrl+I) to put a PointLight, SpotLight, ParticleEmitter or Trail under an Attachment. The light or effect follows that anchor; a SpotLight's `Face` is relative to the anchor, and particles emit from its point instead of the part's volume. Beams are visual only and work without an image. Their links save with the place, so you can reopen it or run Test without picking the ends again.
+
+See [Meltiew's Beam reference](classes.md#beam) for supported fields. The two-anchor idea is inspired by the [Roblox Creator Hub's Beams guide](https://create.roblox.com/docs/effects/beams).
+
 ## Images
 
 **Place → Images** holds the images you uploaded. Use them as a part's `Texture`, an `ImageLabel`'s image or a custom sky. Each account can keep up to **100 images and 25 MB** (2 MB per image, PNG or JPG). Images belong to your account, not to one place, so every place of yours can use them.
@@ -103,6 +124,12 @@ Studio saves by itself every two minutes. A dot next to the name means there are
 - **Stats**: visits, unique and returning players, total and average playtime, who's playing now and a 30-day chart.
 
 Players can like places, leave comments and report places or comments that break the rules.
+
+## Visit rewards
+
+Player-made games earn **1 Piece for every 2 qualifying visits**, without a subscription. Each signed-in player counts once per game per UTC day, including the creator. Sub-places count toward the same game. Built-in Playground visits, failed joins and offline Studio tests do not count. A single unused visit carries over until it has a partner. These rewards are separate from the public visit count.
+
+Claim from the game's visit rewards panel. Personal rewards go to the place owner's wallet. A community owner or member with the community's bank permission can claim into that community's bank. If the game changes owners, its existing rewards stay with the original recipient and become claimable again if that recipient regains the game. New visits earn rewards for the new recipient.
 
 ## Clothing
 

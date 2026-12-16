@@ -3,6 +3,8 @@ extends CanvasLayer
 ## In-game Meltiew menu: players (add friend / block), settings, controls,
 ## plus reset character, leave and resume.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+
 signal resumed
 signal reset_requested
 signal leave_requested
@@ -21,38 +23,39 @@ var _actions: Array = []
 
 func _ready() -> void:
 	layer = 30
+	set_meta("client_chrome", true)
 	visible = false
 	var dim := ColorRect.new()
-	dim.theme = UI.theme
-	dim.color = Color(0.05, 0.04, 0.08, 0.72)
+	dim.theme = Chrome.theme()
+	dim.color = Color(0.02, 0.02, 0.025, 0.7)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var margin := MarginContainer.new()
 	_margin = margin
-	margin.theme = UI.theme
+	margin.theme = Chrome.theme()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 40)
 	add_child(margin)
 	var center := CenterContainer.new()
 	margin.add_child(center)
-	_card = UI.card(24, UI.BG_2, 28)
+	_card = Chrome.card(14, Chrome.RAIL, 8)
 	_card.custom_minimum_size = Vector2(980, 560)
 	center.add_child(_card)
-	var row := UI.hbox(22)
+	var row := UI.hbox(14)
 	_card.add_child(row)
 
 	# Left column: brand, tabs (they scroll if the screen is short) and the actions,
 	# which are pinned to the bottom so Resume is always on screen.
 	var side := UI.vbox(10)
-	side.custom_minimum_size.x = 230
+	side.custom_minimum_size.x = 184
 	side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(side)
 	var brand := UI.hbox(10)
 	_brand = brand
 	var mark := TextureRect.new()
 	mark.texture = load("res://assets/logo_mark.png")
-	mark.custom_minimum_size = Vector2(40, 40)
+	mark.custom_minimum_size = Vector2(32, 32)
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	brand.add_child(mark)
@@ -71,20 +74,20 @@ func _ready() -> void:
 		tabs.append(["console", "code", L.t("console")])
 	for t in tabs:
 		tab_list.add_child(_tab_button(t[0], t[1], t[2]))
-	var reset := UI.button(L.t("reset_character"), "ghost", 52)
+	var reset := Chrome.button(L.t("reset_character"))
 	reset.pressed.connect(func():
 		close()
 		reset_requested.emit())
 	side.add_child(reset)
-	var leave := UI.button(L.t("leave_game"), "danger", 52)
+	var leave := Chrome.button(L.t("leave_game"), "danger")
 	leave.pressed.connect(func(): leave_requested.emit())
 	side.add_child(leave)
-	var resume := UI.button(L.t("resume"), "primary", 56)
+	var resume := Chrome.button(L.t("resume"), "primary", 39)
 	resume.pressed.connect(close)
 	side.add_child(resume)
 	_actions = [reset, leave, resume]
 
-	var content := UI.card(20, UI.CARD, 22)
+	var content := Chrome.card(14)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(content)
 	var scroll := ScrollContainer.new()
@@ -93,27 +96,26 @@ func _ready() -> void:
 	_body = UI.vbox(12)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_body)
+	get_viewport().size_changed.connect(func():
+		if visible:
+			_fit())
 
 
 func _tab_button(id: String, icon: String, text: String) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = "TabButton"
+	var b := Chrome.button("", "tab", 38)
 	b.toggle_mode = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.y = 52
+	b.accessibility_name = text
 	var inner := UI.hbox(12)
 	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = 16
+	inner.offset_left = 8
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(Icon.make(icon, 22, UI.TEXT))
-	var l := UI.label(text, 19, UI.TEXT, "bold")
+	inner.add_child(Icon.make(icon, 17, Chrome.MUTED))
+	var l := Chrome.label(text, 15, Chrome.TEXT, "bold")
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.size_flags_vertical = Control.SIZE_FILL
 	inner.add_child(l)
 	b.add_child(inner)
-	b.pressed.connect(func():
-		Sfx.click()
-		show_tab(id))
+	b.pressed.connect(func(): show_tab(id))
 	_tabs[id] = b
 	return b
 
@@ -133,9 +135,9 @@ func _fit() -> void:
 	var short := avail.y < 470.0
 	_brand.visible = not short
 	for i in _actions.size():
-		_actions[i].custom_minimum_size.y = (44 if short else (56 if i == 2 else 52))
+		_actions[i].custom_minimum_size.y = (34 if short else (40 if i == 2 else 36))
 	for k in _tabs:
-		_tabs[k].custom_minimum_size.y = 44 if short else 52
+		_tabs[k].custom_minimum_size.y = 34 if short else 38
 
 
 func open() -> void:
@@ -165,6 +167,7 @@ func show_tab(id: String) -> void:
 	for k in _tabs:
 		_tabs[k].button_pressed = k == id
 	for c in _body.get_children():
+		_body.remove_child(c)
 		c.queue_free()
 	match id:
 		"settings":
@@ -207,7 +210,7 @@ func _render_players() -> void:
 
 
 func _player_row(u: Dictionary) -> Control:
-	var c := UI.card(12, UI.CARD_2, 18)
+	var c := Chrome.card(8, Chrome.RAIL)
 	var row := UI.hbox(12)
 	c.add_child(row)
 	row.add_child(UI.avatar_badge(u, 50))
@@ -235,7 +238,7 @@ func _fill_actions(actions: HBoxContainer, u: Dictionary) -> void:
 	var rel := str(r.data.get("user", {}).get("relation", "none")) if r.ok else "none"
 	if rel != "blocked":
 		var fr_text: String = {"friends": L.t("friends_badge"), "outgoing": L.t("request_sent_short"), "incoming": L.t("accept")}.get(rel, L.t("add_friend"))
-		var fr := UI.button(fr_text, "mint" if rel in ["none", "incoming"] else "ghost", 44)
+		var fr := Chrome.button(fr_text, "mint" if rel in ["none", "incoming"] else "surface", 36)
 		fr.add_theme_font_size_override("font_size", 16)
 		fr.disabled = rel in ["friends", "outgoing"]
 		fr.pressed.connect(func():
@@ -249,12 +252,12 @@ func _fill_actions(actions: HBoxContainer, u: Dictionary) -> void:
 			if is_instance_valid(actions):
 				_fill_actions(actions, u))
 		actions.add_child(fr)
-	var rep := UI.button(L.t("report"), "ghost", 44)
+	var rep := Chrome.button(L.t("report"), "surface", 36)
 	rep.add_theme_font_size_override("font_size", 16)
 	rep.pressed.connect(func(): UI.report(self, u))
 	actions.add_child(rep)
 	var blocked := rel == "blocked"
-	var bl := UI.button(L.t("unblock") if blocked else L.t("block"), "ghost" if blocked else "danger", 44)
+	var bl := Chrome.button(L.t("unblock") if blocked else L.t("block"), "ghost" if blocked else "danger", 44)
 	bl.add_theme_font_size_override("font_size", 16)
 	bl.pressed.connect(func():
 		var res := await Api.request("POST", "/api/blocks/remove" if blocked else "/api/blocks/add", {"user_id": u.id})

@@ -11,13 +11,38 @@ const piecesText = (w) => (w?.infinite ? '∞' : String(w?.pieces ?? 0));
 
 const SHOP_T = {
   en: {
-    shop: 'Shop', wallet: 'Pieces', quests: 'Quests', pieces: 'Pieces', orbs: 'Orbs',
-    pieces_about: 'Pieces are bought and spent on items and gamepasses.',
+    shop: 'Shop', wallet: 'Wallet', quests: 'Quests', pieces: 'Pieces', orbs: 'Orbs',
+    pieces_about: 'Earn Pieces and spend them on items or gamepasses.',
     orbs_about: 'Orbs are free: you get some every day you visit and for daily quests.',
-    buy_pieces: 'Buy pieces', buy_for: 'Buy for {0} ₽', pack_bonus: '+{0} bonus',
-    pay_soon: 'Buying pieces opens very soon.', pay_opening: 'Opening the payment page...',
-    pay_waiting: 'Waiting for the payment to go through...', pay_done: 'Done! +{0} pieces', pay_failed: "The payment didn't go through",
-    pay_note: 'Payment through SBP or crypto (RollyPay). By paying you accept the {0} and the {1}.',
+    plus_title: 'Meltiew+', plus_badge: 'Meltiew+ member', plus_link: 'Pieces and Meltiew+', plus_membership: 'MEMBERSHIP',
+    plus_intro: 'Earn more daily Pieces and show a small M+ beside your name.',
+    plus_no_status: 'Retry to see your expiry and daily Pieces.', plus_account: 'Your membership', plus_active: 'Active', plus_basic: 'Standard account', plus_unavailable: 'Account status unavailable',
+    plus_expires: 'Ends', plus_expired: 'Ended', plus_never: 'No active term', plus_daily: 'Daily Pieces',
+    plus_today: '{0} of {1} received today', plus_over_today: '{0} received today · current limit: {1}', plus_reset: 'Next reset', plus_missing_today: 'Status will appear after you sign in.',
+    plus_plans: 'Choose a term', plus_terms_short: 'Pay once for the term. It does not renew automatically.',
+    plus_monthly: 'Monthly', plus_yearly: 'Yearly', plus_term_monthly: 'One month', plus_term_yearly: 'One year',
+    plus_select_month: 'Choose monthly', plus_select_year: 'Choose yearly', plus_extend_month: 'Extend by a month', plus_extend_year: 'Extend by a year', plus_signin: 'Sign in to continue',
+    plus_checkout_off: 'Checkout is currently unavailable. Your balance and daily Pieces still work.',
+    plus_checkout_title: 'Continue to payment?', plus_checkout_label: '{0} Meltiew+ · {1}',
+    plus_continue: 'Continue to payment', plus_terms_link: 'See the {0} and {1}.',
+    plus_how: 'How to earn Pieces', plus_everyone: 'Standard account', plus_per_day: 'per UTC day',
+    plus_daily_note: 'Daily Pieces are granted when you visit while signed in. Meltiew+ raises the daily total to 12, rather than adding 12 more. The day resets at 00:00 UTC.',
+    plus_creators: 'Create a place', plus_creators_note: 'Eligible unique visits can earn Pieces for you or your community bank. This does not require Meltiew+.',
+    plus_wallet_link: 'Open wallet history', plus_creator_link: 'Go to Studio', plus_orbs_note: 'Orbs are separate. Keep earning them from daily visits and quests.',
+    plus_quests_link: 'View quests', plus_history: 'Wallet history', plus_guest_wallet: 'Sign in to see your balance and history.',
+    plus_reload: 'Try again', plus_payment: 'Payment status', plus_check: 'Check status', plus_checking: 'Checking payment…',
+    plus_pending: 'Waiting for the payment provider. This page will check again.',
+    plus_pending_later: 'The provider has not confirmed payment yet. You can check again here.',
+    plus_unknown: 'Payment status could not be loaded. Check again in a moment.',
+    plus_not_found: 'This payment is not available on this account.', plus_paid: 'Payment is confirmed. Your membership has been updated.',
+    plus_legacy_paid: 'Earlier Pieces purchase confirmed: +{0}.', plus_failed: 'The payment did not go through.',
+    plus_reversed: 'The payment was refunded or reversed.',
+    visit_rewards: 'Visit rewards', visit_reward_about: 'Earn one Piece per two eligible visits. Each player counts once per place per UTC day. An odd visit carries forward.',
+    visit_unique: 'Eligible visitors', visit_consumed: 'Visitors already counted', visit_available: 'Pieces ready',
+    visit_carry: 'Carried visits', visit_wallet: 'Personal wallet', visit_bank: 'Community bank',
+    visit_bank_balance: 'Bank balance: {0} Pieces', visit_claim: 'Claim {0} Pieces', visit_none: 'Nothing to claim yet',
+    visit_claimed: 'Claimed {0} Pieces.', visit_claim_history: 'Claim history',
+    r_daily_pieces: 'Daily Pieces', r_visit_reward: 'Place visit reward', r_visit_rewards: 'Place visit reward',
     history: 'History', no_history: 'Nothing yet', terms_acc: 'terms of service', privacy_acc: 'privacy policy',
     r_daily: 'Daily visit', r_quest: 'Quest', r_purchase: 'Bought pieces', r_buy_accessory: 'Accessory', r_buy_face: 'Face',
     r_gamepass: 'Gamepass', r_gamepass_sale: 'Gamepass sale', r_community_payout: 'From a community', r_admin: 'From the administration', r_refunded: 'Refund', r_chargeback: 'Payment cancelled',
@@ -43,7 +68,7 @@ const SHOP_T = {
     ticket_sent: 'Sent! The answer will appear below.', my_tickets: 'Your requests', ticket_open: 'Waiting for an answer', ticket_closed: 'Answered',
     support_other: 'Other ways to reach us', operator: 'Operator',
     adm_economy: 'Money', adm_tickets: 'Support', adm_give: 'Give pieces or orbs', adm_give_user: 'Username', adm_amount: 'Amount (minus takes away)',
-    adm_give_btn: 'Give', adm_pay_cfg: 'RollyPay', adm_api_key: 'API key', adm_secret: 'Signing secret', adm_test: 'Test mode',
+    adm_give_btn: 'Give', adm_plus_on: 'Meltiew+ checkout is enabled', adm_plus_off: 'Meltiew+ checkout is off', adm_pay_cfg: 'RollyPay', adm_api_key: 'API key', adm_secret: 'Signing secret', adm_test: 'Test mode',
     adm_site: 'Site address', adm_callback: 'Callback URL for the RollyPay terminal', adm_key_set: 'saved', adm_key_empty: 'not set',
     adm_legal: 'Legal details (shown on the Terms, Privacy and Support pages)', adm_operator: 'Operator (name or company)',
     adm_inn: 'INN (if any)', adm_email: 'Support email', adm_tg: 'Support Telegram (@username)', adm_payments: 'Payments',
@@ -57,13 +82,38 @@ const SHOP_T = {
     adm_mail_failed: 'Saved, but the email didn\'t go out: {0}',
   },
   ru: {
-    shop: 'Магазин', wallet: 'Кусочки', quests: 'Задания', pieces: 'Кусочки', orbs: 'Опыт',
-    pieces_about: 'Кусочки покупаются и тратятся на вещи и геймпассы.',
+    shop: 'Магазин', wallet: 'Кошелёк', quests: 'Задания', pieces: 'Кусочки', orbs: 'Опыт',
+    pieces_about: 'Зарабатывай Кусочки и трать их на вещи и геймпассы.',
     orbs_about: 'Опыт бесплатный: его дают каждый день за заход и за ежедневные задания.',
-    buy_pieces: 'Купить кусочки', buy_for: 'Купить за {0} ₽', pack_bonus: '+{0} в подарок',
-    pay_soon: 'Покупка кусочков откроется совсем скоро.', pay_opening: 'Открываем страницу оплаты...',
-    pay_waiting: 'Ждём, пока пройдёт оплата...', pay_done: 'Готово! +{0} кусочков', pay_failed: 'Оплата не прошла',
-    pay_note: 'Оплата через СБП или криптовалютой (RollyPay). Оплачивая, ты принимаешь {0} и {1}.',
+    plus_title: 'Meltiew+', plus_badge: 'Подписчик Meltiew+', plus_link: 'Кусочки и Meltiew+', plus_membership: 'ПОДПИСКА',
+    plus_intro: 'Больше Кусочков за ежедневный заход и маленький значок M+ перед ником.',
+    plus_no_status: 'Повтори запрос, чтобы увидеть срок и Кусочки за день.', plus_account: 'Твоя подписка', plus_active: 'Активна', plus_basic: 'Обычный аккаунт', plus_unavailable: 'Статус подписки недоступен',
+    plus_expires: 'Действует до', plus_expired: 'Закончилась', plus_never: 'Нет активного периода', plus_daily: 'Кусочки за день',
+    plus_today: 'Получено {0} из {1} за сегодня', plus_over_today: 'Сегодня получено {0} · текущий лимит: {1}', plus_reset: 'Следующее обновление', plus_missing_today: 'Статус появится после входа.',
+    plus_plans: 'Выбери срок', plus_terms_short: 'Один платёж за весь срок. Автопродления нет.',
+    plus_monthly: 'На месяц', plus_yearly: 'На год', plus_term_monthly: 'Один месяц', plus_term_yearly: 'Один год',
+    plus_select_month: 'Выбрать месяц', plus_select_year: 'Выбрать год', plus_extend_month: 'Продлить на месяц', plus_extend_year: 'Продлить на год', plus_signin: 'Войти и продолжить',
+    plus_checkout_off: 'Оплата пока недоступна. Баланс и ежедневные Кусочки по-прежнему работают.',
+    plus_checkout_title: 'Перейти к оплате?', plus_checkout_label: 'Meltiew+ · {0} · {1}',
+    plus_continue: 'Перейти к оплате', plus_terms_link: 'См. {0} и {1}.',
+    plus_how: 'Как заработать Кусочки', plus_everyone: 'Обычный аккаунт', plus_per_day: 'за день по UTC',
+    plus_daily_note: 'Кусочки за день начисляются при заходе в аккаунт. С Meltiew+ дневной лимит составляет 12 Кусочков всего, а не 12 дополнительно. Новый день начинается в 00:00 UTC.',
+    plus_creators: 'Создай плейс', plus_creators_note: 'Уникальные посещения, которые идут в зачёт, приносят Кусочки тебе или в банк сообщества. Meltiew+ для этого не нужен.',
+    plus_wallet_link: 'К истории кошелька', plus_creator_link: 'Перейти в Студию', plus_orbs_note: 'Опыт никуда не делся. Получай его за ежедневные заходы и задания.',
+    plus_quests_link: 'Посмотреть задания', plus_history: 'История кошелька', plus_guest_wallet: 'Войди, чтобы увидеть баланс и историю.',
+    plus_reload: 'Повторить', plus_payment: 'Статус оплаты', plus_check: 'Проверить статус', plus_checking: 'Проверяем оплату…',
+    plus_pending: 'Ждём подтверждения от платёжной системы. Статус обновится автоматически.',
+    plus_pending_later: 'Платёжная система пока не подтвердила оплату. Статус можно проверить ещё раз здесь.',
+    plus_unknown: 'Не удалось получить статус оплаты. Попробуй проверить его чуть позже.',
+    plus_not_found: 'Платёж недоступен для этого аккаунта.', plus_paid: 'Оплата подтверждена. Твоя подписка обновлена.',
+    plus_legacy_paid: 'Прежняя покупка Кусочков подтверждена: +{0}.', plus_failed: 'Оплата не прошла.',
+    plus_reversed: 'Платёж возвращён или отменён.',
+    visit_rewards: 'Награды за посещения', visit_reward_about: 'Один Кусочек за два посещения, которые идут в зачёт. Каждый игрок учитывается один раз за день по UTC в каждом плейсе. Непарное посещение переносится.',
+    visit_unique: 'Учтено посетителей', visit_consumed: 'Посетителей зачтено в награды', visit_available: 'Кусочки к получению',
+    visit_carry: 'Посещения в переносе', visit_wallet: 'Личный кошелёк', visit_bank: 'Банк сообщества',
+    visit_bank_balance: 'Баланс банка: {0}', visit_claim: 'Забрать: {0}', visit_none: 'Пока нечего забрать',
+    visit_claimed: 'Получено Кусочков: {0}.', visit_claim_history: 'История начислений',
+    r_daily_pieces: 'Кусочки за день', r_visit_reward: 'Награда за посещение', r_visit_rewards: 'Награда за посещения',
     history: 'История', no_history: 'Пока пусто', terms_acc: 'пользовательское соглашение', privacy_acc: 'политику конфиденциальности',
     r_daily: 'Ежедневный заход', r_quest: 'Задание', r_purchase: 'Покупка кусочков', r_buy_accessory: 'Аксессуар', r_buy_face: 'Лицо',
     r_gamepass: 'Геймпасс', r_gamepass_sale: 'Продажа геймпасса', r_community_payout: 'От сообщества', r_admin: 'От администрации', r_refunded: 'Возврат', r_chargeback: 'Отмена платежа',
@@ -89,7 +139,7 @@ const SHOP_T = {
     ticket_sent: 'Отправлено! Ответ появится ниже.', my_tickets: 'Твои обращения', ticket_open: 'Ждёт ответа', ticket_closed: 'Отвечено',
     support_other: 'Другие способы связи', operator: 'Оператор',
     adm_economy: 'Деньги', adm_tickets: 'Поддержка', adm_give: 'Выдать кусочки или опыт', adm_give_user: 'Логин', adm_amount: 'Сколько (минус забирает)',
-    adm_give_btn: 'Выдать', adm_pay_cfg: 'RollyPay', adm_api_key: 'API-ключ', adm_secret: 'Секрет подписи', adm_test: 'Тестовый режим',
+    adm_give_btn: 'Выдать', adm_plus_on: 'Оплата Meltiew+ включена', adm_plus_off: 'Оплата Meltiew+ выключена', adm_pay_cfg: 'RollyPay', adm_api_key: 'API-ключ', adm_secret: 'Секрет подписи', adm_test: 'Тестовый режим',
     adm_site: 'Адрес сайта', adm_callback: 'Callback URL для кассы RollyPay', adm_key_set: 'сохранён', adm_key_empty: 'не задан',
     adm_legal: 'Реквизиты (видны на страницах соглашения, политики и поддержки)', adm_operator: 'Оператор (ФИО или организация)',
     adm_inn: 'ИНН (если есть)', adm_email: 'Почта поддержки', adm_tg: 'Telegram поддержки (@username)', adm_payments: 'Платежи',
@@ -112,16 +162,15 @@ async function refreshMe() {
   } catch {}
 }
 
-// Balance chip in the header: tap to buy pieces.
 function walletChip() {
   if (!state.me?.wallet) return '';
   const w = state.me.wallet;
-  return `<a class="wallet-chip" href="/wallet" data-link title="${esc(t('wallet'))}">${PIECE_SVG(18)}<b>${piecesText(w)}</b>${ORB_SVG(18)}<b>${w.orbs}</b></a>`;
+  return `<a class="wallet-chip" href="/plus" data-link title="${esc(t('plus_link'))}" aria-label="${esc(t('plus_link'))}: ${piecesText(w)} ${t('pieces')}, ${w.orbs} ${t('orbs')}">${PIECE_SVG(18)}<b>${piecesText(w)}</b>${ORB_SVG(18)}<b>${w.orbs}</b></a>`;
 }
 
 function balanceCards(w) {
   return `<div class="grid2 balances">
-    <a class="card balance" href="/wallet" data-link>${PIECE_SVG(40)}<div><span class="muted">${t('pieces')}</span><b>${piecesText(w)}</b><small class="muted">${t('pieces_about')}</small></div></a>
+    <a class="card balance" href="/plus#wallet" data-link>${PIECE_SVG(40)}<div><span class="muted">${t('pieces')}</span><b>${piecesText(w)}</b><small class="muted">${t('pieces_about')}</small></div></a>
     <a class="card balance" href="/quests" data-link>${ORB_SVG(40)}<div><span class="muted">${t('orbs')}</span><b>${w?.orbs ?? 0}</b><small class="muted">${t('orbs_about')}</small></div></a></div>`;
 }
 
@@ -170,51 +219,395 @@ function accessoryThumb(id) {
   return thumbCache[id];
 }
 
-const SHOP_ROUTES = {
-  async '/wallet'(root) {
-    if (!state.me) { sessionStorage.setItem('after_login', '/wallet'); return go('/login'); }
-    await refreshMe();
-    const [{ packs, payments }, { history }] = await Promise.all([api('GET', '/api/pay/packs'), api('GET', '/api/me/wallet')]);
-    const base = packs[0].rub / packs[0].pieces;
-    root.innerHTML = `<h1>${t('wallet')}</h1>${balanceCards(state.me.wallet)}
-      <h2>${t('buy_pieces')}</h2>
-      ${payments ? '' : `<div class="empty">${t('pay_soon')}</div>`}
-      <div class="packs">${packs.map((p) => {
-        const bonus = Math.round(p.pieces - p.rub / base);
-        return `<div class="card pack">${PIECE_SVG(46)}<b class="big">${p.pieces}</b>
-          ${bonus > 2 ? `<span class="pill mintpill">${esc(t('pack_bonus', bonus))}</span>` : '<span class="pill" style="visibility:hidden">.</span>'}
-          <button class="btn" data-pack="${p.id}" ${payments ? '' : 'disabled'}>${esc(t('buy_for', p.rub))}</button></div>`;
-      }).join('')}</div>
-      <p class="muted small-note">${t('pay_note', `<a href="/terms" data-link>${t('terms_acc')}</a>`, `<a href="/privacy" data-link>${t('privacy_acc')}</a>`)}</p>
-      <h2>${t('history')}</h2>
-      <div class="card stack">${history.length ? history.map((h) => `<div class="row"><span class="grow">${esc(t('r_' + h.reason) === 'r_' + h.reason ? h.reason : t('r_' + h.reason))}${h.ref && h.reason !== 'purchase' && h.reason !== 'daily' ? ` · <span class="muted">${esc(h.ref)}</span>` : ''}</span>
-        <span class="muted">${esc(ago(h.created_at))}</span><b class="${h.delta > 0 ? 'plus' : 'minus'}">${h.delta > 0 ? '+' : ''}${h.delta}</b>${h.currency === 'pieces' ? PIECE_SVG(16) : ORB_SVG(16)}</div>`).join('') : `<span class="muted">${t('no_history')}</span>`}</div>`;
-    root.querySelectorAll('[data-pack]').forEach((b) => b.addEventListener('click', async () => {
-      b.disabled = true;
-      toast(t('pay_opening'));
-      try {
-        const r = await api('POST', '/api/pay', { pack: b.dataset.pack });
-        sessionStorage.setItem('pending_pay', r.id);
-        location.href = r.pay_url;
-      } catch (e) { toast(e.message, 'error'); b.disabled = false; }
-    }));
-    // Back from the payment page: wait for the bank's confirmation.
-    const params = new URLSearchParams(location.search);
-    const payId = params.get('paid') || params.get('failed') || sessionStorage.getItem('pending_pay');
-    if (payId) {
-      sessionStorage.removeItem('pending_pay');
-      history.replaceState({}, '', '/wallet');
-      const note = modal(`<h3>${t('pay_waiting')}</h3><div class="loader"><i></i></div>`);
-      for (let i = 0; i < 40 && note.isConnected; i++) {
-        let p;
-        try { p = await api('GET', '/api/pay/' + encodeURIComponent(payId)); } catch { break; }
-        if (p.status === 'paid') { note.remove(); toast(t('pay_done', p.pieces)); return render(); }
-        if (['canceled', 'expired', 'failed'].includes(p.status)) { note.remove(); toast(t('pay_failed'), 'error'); return; }
-        await new Promise((res) => setTimeout(res, 3000));
-      }
-      note.remove();
+const PLUS_DISPLAY_PLANS = [
+  { id: 'month', price_minor: 10000, currency: 'RUB' },
+  { id: 'year', price_minor: 70000, currency: 'RUB' },
+];
+
+const economyCount = (value) => Math.max(0, Math.floor(Number(value) || 0));
+const economyLocale = () => state.lang === 'ru' ? 'ru-RU' : 'en-US';
+const economyDate = (ms, withTime = false) => {
+  const d = new Date(Number(ms));
+  if (!ms || !Number.isFinite(d.getTime())) return '—';
+  const date = new Intl.DateTimeFormat(economyLocale(), withTime
+    ? { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }
+    : { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
+  return `<time datetime="${d.toISOString()}">${esc(date)}${withTime ? ' UTC' : ''}</time>`;
+};
+
+const planLabel = (plan) => t(plan === 'month' ? 'plus_monthly' : 'plus_yearly');
+const planDuration = (plan) => t(plan === 'month' ? 'plus_term_monthly' : 'plus_term_yearly');
+const planPrice = ({ price_minor, currency }) => new Intl.NumberFormat(economyLocale(), {
+  style: 'currency', currency, currencyDisplay: 'narrowSymbol',
+  minimumFractionDigits: Number(price_minor) % 100 ? 2 : 0,
+  maximumFractionDigits: 2,
+}).format(Number(price_minor) / 100);
+const plusPaymentId = (id) => /^[A-Za-z0-9_-]{1,120}$/.test(id || '') ? id : null;
+const economyKeys = (root, selector) => root.addEventListener('keydown', (event) => {
+  const button = event.target.closest(selector);
+  if (!button || button.disabled || event.altKey || event.ctrlKey || event.metaKey ||
+      event.defaultPrevented || !['Enter', ' '].includes(event.key)) return;
+  event.preventDefault();
+  if (!event.repeat) button.click();
+});
+const plusLegalLinks = () => t('plus_terms_link', `<a href="/terms" data-link>${t('terms_acc')}</a>`, `<a href="/privacy" data-link>${t('privacy_acc')}</a>`);
+
+function currencyHistory(rows) {
+  return `<ul class="ledger-list">${rows.map((h) => {
+    const key = 'r_' + h.reason;
+    const label = t(key) === key ? h.reason : t(key);
+    const delta = Number(h.delta) || 0;
+    const pieces = h.currency === 'pieces';
+    const ref = h.ref && !['purchase', 'daily', 'daily_pieces', 'visit_reward'].includes(h.reason) ? ` · ${esc(h.ref)}` : '';
+    return `<li><div><b>${esc(label)}</b><small>${economyDate(h.created_at, true)}${ref}</small></div>
+      <span class="ledger-delta ${delta >= 0 ? 'credit' : 'debit'}" aria-label="${delta > 0 ? '+' : ''}${delta} ${t(pieces ? 'pieces' : 'orbs')}">${pieces ? PIECE_SVG(16) : ORB_SVG(16)} ${delta > 0 ? '+' : ''}${delta}</span></li>`;
+  }).join('')}</ul>`;
+}
+
+async function plusPage(root) {
+  const params = new URLSearchParams(location.search);
+  const callback = plusPaymentId(params.get('paid')) || plusPaymentId(params.get('failed'));
+  if (!state.me && (callback || location.pathname === '/wallet')) return loginForCurrentPage();
+  const auth = state.token;
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const live = () => root.isConnected && !signal.aborted && state.token === auth;
+  let paymentId = auth ? callback || plusPaymentId(sessionStorage.getItem('pending_pay')) : null;
+  let polling = false;
+  let checking = false;
+  let posting = false;
+  let timer = 0;
+  let tries = 0;
+  let openDialog = null;
+  let status = null;
+  let ledger = null;
+  let banner = { key: paymentId ? 'plus_checking' : '' };
+  let haveStatus = false;
+  onLeave(() => {
+    clearTimeout(timer);
+    controller.abort();
+    openDialog?.remove();
+  }, root);
+  if (callback && paymentId) {
+    sessionStorage.setItem('pending_pay', paymentId);
+    params.delete('paid');
+    params.delete('failed');
+    history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+  }
+
+  root.dataset.view = 'plus';
+  root.innerHTML = `<div class="plus-page">
+    <section class="plus-head" aria-labelledby="plus-title">
+      <div class="plus-lead"><p class="eyebrow">${t('plus_membership')}</p><h1 id="plus-title">${t('plus_title')}</h1>
+        <p>${t('plus_intro')}</p><a class="subtle-link" href="#wallet">${t('plus_wallet_link')} ${icon('arrow', 15)}</a>
+        <span class="membership-mark membership-sample" aria-hidden="true">M+</span></div>
+      <div class="plus-card plus-current" data-plus-current role="status">${esc(t('loading_view'))}</div>
+    </section>
+    <section class="plus-section" aria-labelledby="plus-plans-heading" data-plus-plan-area></section>
+    <section class="plus-payment plus-card" tabindex="-1" data-plus-payment hidden>
+      <h2>${t('plus_payment')}</h2><p data-plus-message role="status"></p><button class="btn ghost small" type="button" data-plus-check>${t('plus_check')}</button>
+    </section>
+    <section class="plus-section" aria-labelledby="plus-earn-heading">
+      <h2 id="plus-earn-heading">${t('plus_how')}</h2>
+      <div class="plus-card plus-rates">
+        <div><span>${t('plus_everyone')}</span><strong>${PIECE_SVG(22)} 2</strong><small>${t('plus_per_day')}</small></div>
+        <div><span>${t('plus_title')}</span><strong>${PIECE_SVG(22)} 12</strong><small>${t('plus_per_day')}</small></div>
+        <p class="muted">${t('plus_daily_note')}</p>
+      </div>
+      <div class="plus-grid plus-help">
+        <article class="plus-card"><h3>${t('plus_creators')}</h3><p class="muted">${t('plus_creators_note')}</p><a class="subtle-link" href="/studio" data-link>${t('plus_creator_link')} ${icon('arrow', 15)}</a></article>
+        <article class="plus-card"><h3>${t('orbs')}</h3><p class="muted">${t('plus_orbs_note')}</p><a class="subtle-link" href="/quests" data-link>${t('plus_quests_link')} ${icon('arrow', 15)}</a></article>
+      </div>
+    </section>
+    <section class="plus-section" id="wallet" tabindex="-1" aria-labelledby="plus-wallet-heading"><h2 id="plus-wallet-heading">${t('wallet')}</h2>
+      <div data-plus-wallet>${esc(t('loading_view'))}</div></section>
+  </div>`;
+  const current = $('[data-plus-current]', root);
+  const plans = $('[data-plus-plan-area]', root);
+  const wallet = $('[data-plus-wallet]', root);
+  const notice = $('[data-plus-payment]', root);
+  const message = $('[data-plus-message]', root);
+  const check = $('[data-plus-check]', root);
+  const drawNotice = () => {
+    notice.hidden = !banner.key;
+    notice.dataset.result = banner.kind || 'info';
+    message.textContent = banner.key ? t(banner.key, ...(banner.args || [])) : '';
+    check.hidden = !paymentId;
+    check.disabled = checking || polling;
+  };
+  const displayPlans = () => {
+    if (!auth) return PLUS_DISPLAY_PLANS;
+    return (Array.isArray(status?.plans) ? status.plans : PLUS_DISPLAY_PLANS)
+      .filter((p) => p && ['month', 'year'].includes(p.id) && p.currency === 'RUB' && Number.isInteger(p.price_minor) && p.price_minor > 0)
+      .sort((a, b) => Number(a.id === 'year') - Number(b.id === 'year'));
+  };
+  const draw = () => {
+    const active = status?.active === true;
+    const daily = status?.daily;
+    const received = economyCount(daily?.granted);
+    const limit = economyCount(daily?.limit);
+    current.innerHTML = `<h2>${t('plus_account')}</h2>
+      <div class="plus-current-line">${active ? '<span class="membership-mark" aria-hidden="true">M+</span>' : ''}<b>${t(!haveStatus ? 'loading_view' : auth && !status ? 'plus_unavailable' : active ? 'plus_active' : 'plus_basic')}</b></div>
+      <p class="muted">${status?.expires_at ? t(active ? 'plus_expires' : 'plus_expired') + ' ' + economyDate(status.expires_at, true) : t(!auth ? 'plus_missing_today' : status ? 'plus_never' : haveStatus ? 'plus_no_status' : 'loading_view')}</p>
+      ${daily ? `<div class="plus-today"><span>${t('plus_daily')}</span><strong>${esc(t(received > limit ? 'plus_over_today' : 'plus_today', received, limit))}</strong></div>
+        <p class="muted">${t('plus_reset')}: ${economyDate(daily.next_at, true)}</p>` : ''}`;
+    const available = status?.checkout_enabled === true;
+    plans.innerHTML = `<div class="plus-section-line"><div><h2 id="plus-plans-heading">${t('plus_plans')}</h2>
+      <p class="muted">${t('plus_terms_short')}</p></div></div>
+      <div class="plus-grid">${displayPlans().map((p) => `<article class="plus-card plus-plan">
+        <h3>${planLabel(p.id)}</h3><b class="plus-price">${esc(planPrice(p))}</b><span class="muted">${planDuration(p.id)}</span>
+        ${auth ? `<button class="btn ghost" type="button" data-plus-plan="${p.id}" ${available && !posting && !paymentId ? '' : 'disabled'}>${esc(t((active ? 'plus_extend_' : 'plus_select_') + p.id))}</button>`
+          : `<a class="btn ghost" href="/login" data-link data-plus-signin>${t('plus_signin')}</a>`}</article>`).join('')}</div>
+      ${auth && haveStatus && !available ? `<p class="plus-note muted" role="status">${t('plus_checkout_off')}</p>` : ''}
+      ${auth && haveStatus && !status ? `<button class="btn small ghost" type="button" data-plus-reload>${t('plus_reload')}</button>` : ''}
+      <p class="plus-terms muted">${plusLegalLinks()}</p>`;
+    const balances = status?.wallet || ledger?.wallet || state.me?.wallet;
+    const rows = Array.isArray(ledger?.history) ? ledger.history : null;
+    wallet.innerHTML = auth ? `<div class="plus-grid">${[
+      ['pieces', PIECE_SVG(24), piecesText(balances), 'pieces_about'],
+      ['orbs', ORB_SVG(24), economyCount(balances?.orbs), 'orbs_about'],
+    ].map(([label, svg, value, note]) => `<article class="plus-card plus-wallet-card"><h3>${svg} ${t(label)}</h3><strong>${value}</strong><p class="muted">${t(note)}</p></article>`).join('')}</div>
+      <div class="plus-card plus-ledger"><h3>${t('plus_history')}</h3>
+        ${rows?.length ? currencyHistory(rows) : `<p class="muted">${t(rows ? 'no_history' : haveStatus ? 'plus_unavailable' : 'loading_view')}</p>`}</div>`
+      : `<p class="plus-note muted">${t('plus_guest_wallet')}</p>`;
+    drawNotice();
+  };
+
+  const reload = async () => {
+    if (!auth || !live()) return;
+    const [entitlement, balance] = await Promise.allSettled([
+      api('GET', '/api/me/plus', undefined, signal),
+      api('GET', '/api/me/wallet', undefined, signal),
+    ]);
+    if (!live()) {
+      if (root.isConnected && !signal.aborted && !state.token) loginForCurrentPage();
+      return;
     }
-  },
+    status = entitlement.status === 'fulfilled' ? entitlement.value : null;
+    ledger = balance.status === 'fulfilled' ? balance.value : null;
+    haveStatus = true;
+    const update = status?.wallet || ledger?.wallet;
+    if (update) state.me.wallet = update;
+    if (typeof status?.active === 'boolean') state.me.meltiew_plus = status.active;
+    const navFocus = document.activeElement?.id === 'langsel';
+    draw();
+    renderNav(location.pathname);
+    if (navFocus) $('#langsel')?.focus({ preventScroll: true });
+  };
+
+  const removePending = () => {
+    if (sessionStorage.getItem('pending_pay') === paymentId) sessionStorage.removeItem('pending_pay');
+    paymentId = null;
+    polling = false;
+  };
+  const readPayment = async () => {
+    if (!paymentId || checking || !live()) return;
+    checking = true;
+    drawNotice();
+    try {
+      const p = await api('GET', '/api/pay/' + encodeURIComponent(paymentId), undefined, signal);
+      if (!live()) return;
+      if (p.status === 'paid') {
+        banner = p.purpose === 'plus' ? { key: 'plus_paid', kind: 'success' }
+          : { key: 'plus_legacy_paid', kind: 'success', args: [economyCount(p.pieces)] };
+        removePending();
+        if (p.purpose === 'plus') {
+          try {
+            const account = await api('GET', '/api/me', undefined, signal);
+            if (live() && account.user) state.me = account.user;
+          } catch {}
+        }
+        await reload();
+      } else if (['canceled', 'expired', 'failed', 'refunded', 'chargeback'].includes(p.status)) {
+        const reversed = p.status === 'refunded' || p.status === 'chargeback';
+        banner = { key: reversed ? 'plus_reversed' : 'plus_failed', kind: 'failure' };
+        removePending();
+        await reload();
+      } else if (++tries < 24) {
+        banner = { key: 'plus_pending' };
+        timer = setTimeout(readPayment, 3500);
+      } else {
+        polling = false;
+        banner = { key: 'plus_pending_later' };
+      }
+    } catch (e) {
+      if (!live()) return;
+      if (e.status === 404 || e.status === 403) {
+        removePending();
+        banner = { key: 'plus_not_found', kind: 'failure' };
+        draw();
+      } else {
+        polling = false;
+        banner = { key: 'plus_unknown', kind: 'failure' };
+      }
+    } finally {
+      checking = false;
+      if (live()) drawNotice();
+    }
+  };
+  const checkPayment = () => {
+    if (!paymentId || checking || !live()) return;
+    clearTimeout(timer);
+    tries = 0;
+    polling = true;
+    banner = { key: 'plus_checking' };
+    readPayment();
+  };
+  check.addEventListener('click', checkPayment);
+  economyKeys(root, 'button[data-plus-plan], button[data-plus-check], .plus-dialog button');
+
+  const begin = (plan) => {
+    if (openDialog || posting || paymentId || !live() || status?.checkout_enabled !== true) return;
+    const modal = document.createElement('dialog');
+    modal.className = 'plus-dialog';
+    modal.setAttribute('aria-labelledby', 'plus-checkout-heading');
+    modal.innerHTML = `<form class="stack">
+      <h2 id="plus-checkout-heading">${t('plus_checkout_title')}</h2>
+      <p><strong>${esc(t('plus_checkout_label', planDuration(plan.id), planPrice(plan)))}</strong></p>
+      <p class="muted">${t('plus_terms_short')}</p>
+      <p class="plus-terms muted">${plusLegalLinks()}</p>
+      <p data-plus-error role="alert" hidden></p>
+      <div class="plus-dialog-actions"><button type="button" class="btn ghost" data-cancel autofocus>${t('cancel')}</button>
+        <button type="submit" class="btn">${t('plus_continue')}</button></div>
+    </form>`;
+    root.appendChild(modal);
+    openDialog = modal;
+    const button = $('button[type=submit]', modal);
+    const cancel = $('[data-cancel]', modal);
+    const error = $('[data-plus-error]', modal);
+    const opener = `[data-plus-plan="${plan.id}"]`;
+    modal.addEventListener('close', () => {
+      modal.remove();
+      openDialog = null;
+      if (live()) $(opener, root)?.focus({ preventScroll: true });
+    });
+    modal.addEventListener('cancel', (e) => { if (posting) e.preventDefault(); });
+    cancel.addEventListener('click', () => modal.close());
+    $('form', modal).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (posting || !live()) return;
+      posting = true;
+      button.disabled = cancel.disabled = true;
+      error.hidden = true;
+      try {
+        const r = await api('POST', '/api/pay/plus', { plan: plan.id });
+        const id = plusPaymentId(r.id);
+        const url = new URL(r.pay_url);
+        if (!id || url.username || url.password || (url.protocol !== 'https:' && url.origin !== location.origin)) throw new Error(t('plus_unknown'));
+        if (state.token === auth) sessionStorage.setItem('pending_pay', id);
+        if (live()) location.assign(url.href);
+      } catch (ex) {
+        if (live()) {
+          error.textContent = ex.message;
+          error.hidden = false;
+          button.disabled = cancel.disabled = false;
+          posting = false;
+        }
+      }
+    });
+    modal.showModal();
+    cancel.focus({ preventScroll: true });
+  };
+  plans.addEventListener('click', (e) => {
+    if (e.target.closest('[data-plus-signin]')) sessionStorage.setItem('after_login', '/plus');
+    if (e.target.closest('[data-plus-reload]')) reload();
+    const id = e.target.closest('[data-plus-plan]')?.dataset.plusPlan;
+    const plan = id && displayPlans().find((p) => p.id === id);
+    if (plan) begin(plan);
+  });
+  haveStatus = !auth;
+  draw();
+  await reload();
+  if (live() && location.hash === '#wallet') $('#wallet', root).scrollIntoView();
+  if (paymentId) {
+    checkPayment();
+    if (callback && live()) {
+      notice.scrollIntoView({ block: 'nearest' });
+      notice.focus({ preventScroll: true });
+    }
+  }
+}
+
+async function visitRewardsBlock(box, place, { mine = false, focus = false } = {}) {
+  const endpoint = `/api/studio/places/${encodeURIComponent(place.id)}/visit-rewards`;
+  const actor = state.me?.id;
+  const auth = state.token;
+  const alive = () => box.isConnected && state.token === auth && state.me?.id === actor;
+  let sending = false;
+  let historyOpen = false;
+  economyKeys(box, 'button[data-visit-claim], button[data-visit-retry]');
+  const showError = (error) => {
+    if (!alive()) return;
+    box.hidden = (!mine && !focus) || [401, 403, 404].includes(error.status);
+    if (box.hidden) return;
+    box.innerHTML = `<h2>${t('visit_rewards')}</h2><p role="status">${esc(error.message)}</p>
+      <button class="btn small ghost" type="button" data-visit-retry>${t('plus_reload')}</button>`;
+    $('[data-visit-retry]', box).addEventListener('click', load);
+  };
+  const show = (r, claimed = false) => {
+    if (!alive()) return;
+    const ready = economyCount(r.available_pieces);
+    const community = r.destination === 'community_bank';
+    const rows = Array.isArray(r.history) ? r.history : [];
+    box.hidden = false;
+    box.innerHTML = `<div class="reward-header"><div><h2>${t('visit_rewards')}</h2><p class="muted">${t('visit_reward_about')}</p></div>
+      <span class="reward-destination">${t(community ? 'visit_bank' : 'visit_wallet')}</span></div>
+      <dl class="reward-counts">${[
+        ['visit_available', ready], ['visit_unique', r.unique_visits],
+        ['visit_consumed', r.claimed_visits], ['visit_carry', r.carry_visits],
+      ].map(([key, n]) => `<div><dt>${t(key)}</dt><dd>${economyCount(n)}</dd></div>`).join('')}</dl>
+      <div class="reward-actions"><button class="btn ghost" type="button" data-visit-claim ${ready ? '' : 'disabled'}>${esc(ready ? t('visit_claim', ready) : t('visit_none'))}</button>
+        ${community && r.bank != null ? `<span class="muted">${esc(t('visit_bank_balance', economyCount(r.bank)))}</span>` : ''}
+        <span data-visit-message role="status">${claimed ? esc(r.payout ? t('visit_claimed', economyCount(r.payout)) : t('visit_none')) : ''}</span></div>
+      <details class="reward-history" ${historyOpen ? 'open' : ''}><summary>${t('visit_claim_history')}</summary>
+        ${rows.length ? `<ul class="ledger-list">${rows.map((row) => `<li><div><b>${esc(t('visit_claimed', economyCount(row.pieces)))}</b>
+          <small>${economyDate(row.claimed_at, true)}</small></div><span class="ledger-delta credit">${PIECE_SVG(16)} +${economyCount(row.pieces)}</span></li>`).join('')}</ul>`
+          : `<p class="muted">${t('no_history')}</p>`}</details>`;
+    const button = $('[data-visit-claim]', box);
+    if (claimed) box.focus({ preventScroll: true });
+    button.addEventListener('click', async () => {
+      if (!ready || sending) return;
+      sending = true;
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      historyOpen = $('.reward-history', box).open;
+      try {
+        const stateNow = await api('POST', endpoint + '/claim');
+        if (!alive()) return;
+        if (stateNow.wallet && stateNow.destination === 'wallet') {
+          state.me.wallet = stateNow.wallet;
+          renderNav(location.pathname);
+        }
+        show(stateNow, true);
+      } catch (error) {
+        if (alive()) {
+          $('[data-visit-message]', box).textContent = error.message;
+          button.disabled = false;
+          button.removeAttribute('aria-busy');
+          button.focus({ preventScroll: true });
+        }
+      } finally {
+        sending = false;
+      }
+    });
+  };
+  const load = async () => {
+    try {
+      const r = await api('GET', endpoint);
+      show(r);
+      if (alive() && focus) {
+        box.scrollIntoView();
+        box.focus({ preventScroll: true });
+        focus = false;
+      }
+    } catch (error) { showError(error); }
+  };
+  await load();
+}
+
+const SHOP_ROUTES = {
+  '/plus': plusPage,
+  '/wallet': plusPage,
 
   async '/quests'(root) {
     if (!state.me) { sessionStorage.setItem('after_login', '/quests'); return go('/login'); }
@@ -500,6 +893,7 @@ async function adminEconomy(box) {
       <input name="delta" type="number" placeholder="${t('adm_amount')}" required class="grow"></div>
       <button class="btn">${t('adm_give_btn')}</button></form>` : ''}
     ${owner ? `<form class="card stack" id="paycfg"><h3>${t('adm_pay_cfg')}</h3>
+      <p class="muted">${t(c.checkout_enabled === true ? 'adm_plus_on' : 'adm_plus_off')}</p>
       <label class="muted">${t('adm_api_key')} (${c.api_key_set ? t('adm_key_set') : t('adm_key_empty')})<input name="api_key" autocomplete="off" placeholder="rpk_live_..."></label>
       <label class="muted">${t('adm_secret')} (${c.secret_set ? t('adm_key_set') : t('adm_key_empty')})<input name="secret" type="password" autocomplete="off"></label>
       <label class="switch"><input type="checkbox" name="test" ${c.test ? 'checked' : ''}><i></i>${t('adm_test')}</label>
@@ -512,7 +906,7 @@ async function adminEconomy(box) {
       <input name="support_telegram" value="${esc(L.support_telegram)}" placeholder="${t('adm_tg')}">
       <button class="btn">${t('save')}</button></form>` : ''}
     <div class="card stack"><h3>${t('adm_payments')}</h3><span class="muted">${esc(t('adm_total', r.totals.n, Math.round(r.totals.rub)))}</span>
-      ${r.payments.map((p) => `<div class="row"><span class="grow">${esc(p.username)} · ${p.pieces} · ${esc(p.amount)} ₽</span><span class="pill">${esc(p.status)}</span><span class="muted">${esc(ago(p.created_at))}</span></div>`).join('')}</div>`;
+      ${r.payments.map((p) => `<div class="row"><span class="grow">${esc(p.username)} · ${p.purpose === 'plus' ? t('plus_title') : p.pieces} · ${esc(p.amount)} ₽</span><span class="pill">${esc(p.status)}</span><span class="muted">${esc(ago(p.created_at))}</span></div>`).join('')}</div>`;
   $('#give', box)?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -639,7 +1033,7 @@ const LEGAL_TERMS = ({ op, contacts, site }) => `
 <p class="muted">Редакция от 26 сентября 2026 года</p>
 <h2>1. Общие положения</h2>
 <p>1.1. Настоящее соглашение регулирует отношения между ${op} (далее — «Оператор») и пользователем игровой платформы Meltiew: сайта ${site} и приложений Meltiew для Android, Windows и Linux (далее — «Сервис»).</p>
-<p>1.2. Регистрация в Сервисе, использование Сервиса или оплата внутриигровой валюты означают полное и безоговорочное принятие этого соглашения (акцепт оферты). Если ты не согласен с условиями, не пользуйся Сервисом.</p>
+<p>1.2. Регистрация в Сервисе, использование Сервиса или оплата цифрового продукта означают полное и безоговорочное принятие этого соглашения (акцепт оферты). Если ты не согласен с условиями, не пользуйся Сервисом.</p>
 <p>1.3. Сервис — платформа для создания и прохождения мини-игр («плейсов»), общения с друзьями и настройки персонажа.</p>
 <h2>2. Аккаунт</h2>
 <p>2.1. Для использования Сервиса нужен аккаунт. При регистрации указывается настоящая дата рождения: от неё зависят доступные функции общения.</p>
@@ -652,11 +1046,11 @@ const LEGAL_TERMS = ({ op, contacts, site }) => `
 <p>4.1. Плейсы, скрипты, изображения, комментарии и сообщения, которые ты публикуешь, остаются твоими. Публикуя их, ты разрешаешь Оператору безвозмездно хранить, показывать и распространять их внутри Сервиса.</p>
 <p>4.2. Ты гарантируешь, что у тебя есть права на публикуемый контент и он не нарушает закон и права третьих лиц. Оператор вправе удалить любой контент, нарушающий соглашение.</p>
 <h2>5. Внутриигровая валюта и покупки</h2>
-<p>5.1. В Сервисе есть две внутриигровые валюты: «Кусочки» (покупаются за деньги) и «Опыт» (выдаётся бесплатно за активность: ежедневный заход и задания).</p>
-<p>5.2. Кусочки — это не деньги и не электронные денежные средства. Покупая кусочки, ты получаешь право использовать их внутри Сервиса для получения цифровых товаров: аксессуаров, лиц персонажа, геймпассов плейсов и других функций. Кусочки нельзя вывести, обменять обратно на деньги или передать другому пользователю, кроме случаев, прямо предусмотренных Сервисом.</p>
-<p>5.3. Цены наборов кусочков указаны в рублях на странице покупки до оплаты. Оплата принимается через платёжный сервис RollyPay (СБП, криптовалюта и другие доступные способы). Данные банковских карт Оператор не получает и не хранит.</p>
-<p>5.4. Кусочки зачисляются на аккаунт автоматически после того, как платёжный сервис подтвердит оплату, обычно в течение нескольких минут. Если оплата прошла, а кусочки не пришли в течение часа, напиши в поддержку.</p>
-<p>5.5. Возврат. Цифровой товар предоставляется сразу после оплаты. Неизрасходованные кусочки из покупки можно вернуть по заявке в поддержку в течение 14 дней с момента оплаты; потраченные кусочки возврату не подлежат, кроме случаев, предусмотренных законом. При отмене платежа банком (chargeback) или возврате средств соответствующее количество кусочков списывается с аккаунта.</p>
+<p>5.1. В Сервисе есть две внутриигровые валюты: «Кусочки» (начисляются при ежедневном заходе и как награды за зачтённые посещения плейсов) и «Опыт» (выдаётся за ежедневный заход и задания). Meltiew+ увеличивает количество Кусочков за ежедневный заход на время оплаченного срока.</p>
+<p>5.2. Кусочки — это не деньги и не электронные денежные средства. Кусочки можно использовать внутри Сервиса для получения цифровых товаров: аксессуаров, лиц персонажа, геймпассов плейсов и других функций. Кусочки нельзя вывести, обменять обратно на деньги или передать другому пользователю, кроме случаев, прямо предусмотренных Сервисом.</p>
+<p>5.3. Если оплата доступна, цена Meltiew+ указана в рублях за выбранный срок до оплаты. Срок оплачивается один раз, без автоматического продления. Оплату обрабатывает платёжный сервис RollyPay. Данные банковских карт Оператор не получает и не хранит.</p>
+<p>5.4. Подписка Meltiew+ активируется после подтверждения платежа. Статус платежа и срок действия можно увидеть на странице Meltiew+. Если оплата прошла, но статус не изменился, обратись в поддержку.</p>
+<p>5.5. Возврат. Цифровой товар предоставляется сразу после оплаты. Неизрасходованные Кусочки из ранее купленного набора можно вернуть по заявке в поддержку в течение 14 дней с момента оплаты; потраченные кусочки возврату не подлежат, кроме случаев, предусмотренных законом. При отмене или возврате платежа за такой набор соответствующее количество Кусочков списывается с аккаунта.</p>
 <p>5.6. Геймпассы — платные возможности внутри плейсов, которые создают авторы плейсов. Цена геймпасса указывается в кусочках; автор получает 95% цены в кусочках, 5% — комиссия Сервиса. За содержание и работу геймпасса отвечает автор плейса.</p>
 <p>5.7. При блокировке аккаунта за нарушение соглашения кусочки и купленные вещи не компенсируются.</p>
 <h2>6. Интеллектуальная собственность</h2>

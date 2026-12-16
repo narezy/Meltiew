@@ -16,6 +16,9 @@ var _closing := false
 
 func connect_to_game() -> void:
 	close()
+	if Api.offline:
+		disconnected.emit(L.t("st_local_only"))
+		return
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = BUFFER
 	_ws.outbound_buffer_size = 1 << 23

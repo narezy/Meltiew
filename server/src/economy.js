@@ -1,21 +1,11 @@
-// Meltiew economy: pieces (bought with money), orbs (earned by playing), the item
-// shop, daily quests, gamepasses in places, payments through RollyPay, the legal
-// pages' details (support tickets: support.js).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATALOG } from './accessories.js';
 import { FACES } from './age.js';
 import { decodeImage } from './studio/places.js';
-
-// What pieces cost. The bigger packs add a little on top.
-export const PACKS = [
-  { id: 'p50', pieces: 50, rub: 49 },
-  { id: 'p110', pieces: 110, rub: 99 },
-  { id: 'p240', pieces: 240, rub: 199 },
-  { id: 'p650', pieces: 650, rub: 499 },
-  { id: 'p1400', pieces: 1400, rub: 999 },
-];
+import { createMembership, migrateMembership } from './membership.js';
+import { createRollyPay, migrateRollyPay } from './rollypay.js';
 
 // Everyone has these faces; the rest are bought.
 export const FREE_FACES = [':D', ':)'];
@@ -90,11 +80,6 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
     questClaim: db.prepare('UPDATE quest_progress SET claimed = 1 WHERE user_id = ? AND day = ? AND quest_id = ? AND claimed = 0 AND progress >= ?'),
     questPlace: db.prepare('INSERT OR IGNORE INTO quest_places (user_id, day, place_id) VALUES (?, ?, ?)'),
     questPlaces: db.prepare('SELECT COUNT(*) AS n FROM quest_places WHERE user_id = ? AND day = ?'),
-    payInsert: db.prepare('INSERT INTO payments (id, user_id, pack_id, pieces, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
-    pay: db.prepare('SELECT * FROM payments WHERE id = ?'),
-    paySet: db.prepare('UPDATE payments SET status = ?, provider_id = COALESCE(?, provider_id), pay_url = COALESCE(?, pay_url), paid_at = ? WHERE id = ?'),
-    payRecent: db.prepare('SELECT p.*, u.username FROM payments p JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 100'),
-    payTotals: db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(CAST(amount AS REAL)), 0) AS rub FROM payments WHERE status = 'paid'"),
     config: db.prepare('SELECT value FROM config WHERE key = ?'),
     setConfig: db.prepare('INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
     place: db.prepare('SELECT * FROM places WHERE id = ? AND deleted = 0'),
@@ -221,109 +206,14 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
   }, 60_000);
   minute.unref();
 
-  // --- payments (RollyPay) --------------------------------------------------------
-
-  const cfg = (key, env) => q.config.get(key)?.value || process.env[env] || '';
-  const payConfig = () => ({
-    apiKey: cfg('rollypay_api_key', 'ROLLYPAY_API_KEY'),
-    secret: cfg('rollypay_secret', 'ROLLYPAY_SIGNING_SECRET'),
-    test: cfg('rollypay_test', 'ROLLYPAY_TEST') === '1',
-    base: cfg('rollypay_base', 'ROLLYPAY_BASE') || 'https://rollypay.io/api/v1',
-    site: cfg('site_url', 'MELTIEW_SITE') || 'https://meltiew.narez.xyz',
-  });
-  const paymentsOn = () => !!(payConfig().apiKey && payConfig().secret);
-
-  async function createPayment(user, packId) {
-    const pack = PACKS.find((p) => p.id === packId);
-    if (!pack) throw bad('bad_pack');
-    const c = payConfig();
-    if (!c.apiKey || !c.secret) throw new HttpError(503, 'payments_off');
-    const id = 'mp' + crypto.randomBytes(8).toString('hex');
-    const amount = pack.rub.toFixed(2);
-    q.payInsert.run(id, user.id, pack.id, pack.pieces, amount, 'created', Date.now());
-    let res;
-    try {
-      res = await fetch(`${c.base}/payments`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': c.apiKey, 'x-nonce': crypto.randomUUID() },
-        body: JSON.stringify({
-          amount,
-          payment_currency: 'RUB',
-          order_id: id,
-          description: `Meltiew: ${pack.pieces} pieces for ${user.username}`,
-          customer_id: String(user.id),
-          success_redirect_url: `${c.site}/wallet?paid=${id}`,
-          fail_redirect_url: `${c.site}/wallet?failed=${id}`,
-          metadata: { user_id: user.id, pack: pack.id },
-          ...(c.test ? { test: true } : {}),
-        }),
-        signal: AbortSignal.timeout(15_000),
-      });
-    } catch (e) {
-      log(`rollypay create failed: ${e.message}`);
-      q.paySet.run('failed', null, null, 0, id);
-      throw new HttpError(502, 'payments_down');
-    }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.pay_url) {
-      log(`rollypay create ${res.status}: ${JSON.stringify(data).slice(0, 300)}`);
-      q.paySet.run('failed', null, null, 0, id);
-      throw new HttpError(502, 'payments_down');
-    }
-    q.paySet.run('created', String(data.payment_id || ''), String(data.pay_url), 0, id);
-    return { id, pay_url: data.pay_url };
+  function debitLegacy(pay, reason, now) {
+    const debit = Math.min(wallet(pay.user_id).pieces, pay.pieces);
+    if (debit > 0) q.forcePieces.run(-debit, pay.user_id);
+    q.log.run(pay.user_id, 'pieces', -debit, reason, pay.id, now);
   }
 
-  function validSignature(raw, ts, sig, secret) {
-    if (!raw || !ts || !sig || !secret) return false;
-    // Old or future timestamps are replays.
-    const t = Number(ts);
-    if (!Number.isFinite(t) || Math.abs(Date.now() / 1000 - (t > 1e12 ? t / 1000 : t)) > 60 * 60) return false;
-    const mac = crypto.createHmac('sha256', secret).update(`${ts}.${raw}`).digest();
-    const given = String(sig).replace(/^sha256=/, '').trim();
-    for (const enc of ['hex', 'base64']) {
-      const expect = Buffer.from(mac.toString(enc));
-      const got = Buffer.from(given);
-      if (expect.length === got.length && crypto.timingSafeEqual(expect, got)) return true;
-    }
-    return false;
-  }
-
-  /** RollyPay tells us a payment changed. Credits pieces exactly once. */
-  function paymentCallback(req, body) {
-    const c = payConfig();
-    const raw = req.rawBody || '';
-    if (!validSignature(raw, req.headers['x-timestamp'], req.headers['x-signature'], c.secret)) {
-      log('rollypay callback with a bad signature');
-      throw new HttpError(401, 'bad_signature');
-    }
-    // Sandbox payments (header or body flag) never credit anything unless we're in test mode.
-    if ((req.headers['x-test-mode'] === 'true' || body.test === true) && !c.test) return { ok: true, ignored: 'test' };
-    const pay = q.pay.get(String(body.order_id || ''));
-    if (!pay) return { ok: true, ignored: 'unknown' };
-    const status = String(body.status || '');
-    if (status === 'paid' && pay.status !== 'paid') {
-      if (String(Number(body.amount).toFixed(2)) !== String(Number(pay.amount).toFixed(2)) || String(body.currency || 'RUB') !== 'RUB') {
-        log(`rollypay amount mismatch on ${pay.id}: ${body.amount} ${body.currency}`);
-        throw new HttpError(400, 'bad_amount');
-      }
-      tx(() => {
-        q.paySet.run('paid', String(body.payment_id || ''), null, Date.now(), pay.id);
-        change(pay.user_id, 'pieces', pay.pieces, 'purchase', pay.id);
-      });
-      log(`payment ${pay.id}: +${pay.pieces} pieces for user ${pay.user_id}`);
-      hub.notifyWallet?.(pay.user_id, wallet(pay.user_id));
-    } else if ((status === 'chargeback' || status === 'refunded') && pay.status === 'paid') {
-      tx(() => {
-        q.paySet.run(status, null, null, pay.paid_at || 0, pay.id);
-        q.forcePieces.run(-pay.pieces, pay.user_id);
-        q.log.run(pay.user_id, 'pieces', -pay.pieces, status, pay.id, Date.now());
-      });
-    } else if (['canceled', 'expired'].includes(status) && pay.status !== 'paid') {
-      q.paySet.run(status, null, null, 0, pay.id);
-    }
-    return { ok: true };
-  }
+  const membership = createMembership({ db, tx, change, wallet, checkoutEnabled: () => pay.checkoutEnabled() });
+  const pay = createRollyPay({ db, tx, HttpError, bad, hub, wallet, change, debitLegacy, membership, log });
 
   // --- gamepasses -----------------------------------------------------------------
 
@@ -401,8 +291,8 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
       return {
         accessories: CATALOG.items.map((it) => ({ id: it.id, name: it.name, slot: it.slot, price: it.price || null, owned: owned.accessories.includes(it.id) })),
         faces: FACES.map((f) => ({ id: f, price: priceOf('face', f), owned: owned.faces.includes(f) })),
-        packs: PACKS,
-        payments: paymentsOn(),
+        packs: [],
+        payments: false,
         wallet: uid ? wallet(uid) : null,
       };
     },
@@ -452,22 +342,30 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
       return { quests: questView(user.id), wallet: wallet(user.id) };
     },
 
-    'GET /api/pay/packs': () => ({ packs: PACKS, payments: paymentsOn() }),
+    'GET /api/me/plus': (req) => {
+      const { user } = requireAuth(req);
+      return membership.plusStatus(user.id);
+    },
 
-    'POST /api/pay': async (req, body) => {
+    'POST /api/pay/plus': (req, body) => {
       const { user } = requireAuth(req);
       if (!writeLimiter.allow('pay:' + user.id)) throw new HttpError(429, 'slow_down');
-      return createPayment(user, String(body.pack || ''));
+      return pay.createPlus(user, body.plan);
+    },
+
+    'GET /api/pay/packs': () => ({ packs: [], payments: false }),
+
+    'POST /api/pay': (req) => {
+      requireAuth(req);
+      throw new HttpError(410, 'piece_packs_retired');
     },
 
     'GET /api/pay/:id': (req, _b, _u, params) => {
       const { user } = requireAuth(req);
-      const p = q.pay.get(params.id);
-      if (!p || p.user_id !== user.id) throw new HttpError(404, 'not_found');
-      return { id: p.id, status: p.status, pieces: p.pieces, amount: p.amount, wallet: wallet(user.id) };
+      return pay.status(user.id, params.id);
     },
 
-    'POST /api/payments/rollypay/callback': (req, body) => paymentCallback(req, body),
+    'POST /api/payments/rollypay/callback': (req, body) => pay.callback(req, body),
 
     // Gamepasses
     'GET /api/places/:id/passes': (req, _b, _u, params) => {
@@ -527,11 +425,15 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
     // Admin
     'GET /api/admin/payments': (req) => {
       const { user } = requireStaff(req);
-      const c = payConfig();
+      const c = pay.config();
       return {
-        payments: q.payRecent.all(),
-        totals: q.payTotals.get(),
-        config: isOwner(user) ? { api_key_set: !!c.apiKey, secret_set: !!c.secret, test: c.test, site: c.site, callback: `${c.site}/api/payments/rollypay/callback` } : null,
+        payments: pay.recent(),
+        totals: pay.totals(),
+        config: isOwner(user) ? {
+          api_key_set: !!c.apiKey, secret_set: !!c.secret, test: c.test, site: c.site,
+          callback: `${c.site}/api/payments/rollypay/callback`, plus_enabled: c.plusEnabled,
+          checkout_enabled: pay.checkoutEnabled(),
+        } : null,
         legal: legal(),
       };
     },
@@ -540,6 +442,8 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
     'POST /api/admin/payments/config': (req, body) => {
       const { user } = requireStaff(req);
       if (!isOwner(user)) throw new HttpError(403, 'forbidden');
+      if (body.plus_enabled !== undefined && typeof body.plus_enabled !== 'boolean') throw bad('bad_plus_config');
+      if (typeof body.plus_enabled === 'boolean') q.setConfig.run('rollypay_plus_enabled', body.plus_enabled ? '1' : '0');
       if (typeof body.api_key === 'string' && body.api_key.trim()) q.setConfig.run('rollypay_api_key', body.api_key.trim());
       if (typeof body.secret === 'string' && body.secret.trim()) q.setConfig.run('rollypay_secret', body.secret.trim());
       if (body.test !== undefined) q.setConfig.run('rollypay_test', body.test ? '1' : '0');
@@ -567,6 +471,10 @@ export function createEconomy({ db, hub, mediaDir, HttpError, bad, cleanText, re
     ownedOf,
     owns,
     claimDaily,
+    claimDailyPieces: membership.claimDailyPieces,
+    plusStatus: membership.plusStatus,
+    isPlus: membership.isPlus,
+    plusExpiry: membership.plusExpiry,
     progress,
     passesOwned: (userId, placeId) => q.passesOwned.all(userId, placeId).map((r) => r.pass_id),
     passesInfo: (placeId) => q.passes.all(placeId).map((p) => ({ id: p.id, name: p.name, price: p.price })),
@@ -663,6 +571,8 @@ export function migrateEconomy(db) {
       PRIMARY KEY (place_id, store, key)
     );
   `);
+  migrateRollyPay(db);
+  migrateMembership(db);
   // Once, when the shop opened: everyone keeps what they were already wearing.
   const done = db.prepare("SELECT value FROM config WHERE key = 'economy_v1'").get();
   if (!done) {

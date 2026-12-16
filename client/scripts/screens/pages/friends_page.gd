@@ -2,18 +2,23 @@ class_name FriendsPage
 extends VBoxContainer
 ## Friends: search players, handle requests, see who is online or playing.
 
+const Chrome := preload("res://scripts/ui/client_chrome.gd")
+
 var _search: LineEdit
 var _list: VBoxContainer
 var _search_timer: Timer
 var _mode := "friends"
 var _data := {"friends": [], "incoming": [], "outgoing": []}
 var _tab_buttons := {}
+var _search_revision := 0
+var _refresh_loading := false
+var _refresh_again := false
 
 
 func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 18)
+	add_theme_constant_override("separation", 11)
 
 	var head := UI.hbox(16)
 	var title := UI.vbox(2)
@@ -23,14 +28,13 @@ func _ready() -> void:
 		title.add_child(menu.section_switch("friends"))
 	else:
 		title.add_child(UI.label(L.t("nav_friends"), 34, UI.TEXT, "black"))
-	title.add_child(UI.label(L.t("friends_sub"), 19, UI.MUTED))
+	title.add_child(Chrome.prose(L.t("friends_sub")))
 	head.add_child(title)
 	add_child(head)
 
 	var search_row := UI.hbox(12)
-	_search = UI.input(L.t("search_players"))
+	_search = Chrome.field(L.t("search_players"))
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_search.right_icon = null
 	search_row.add_child(_search)
 	add_child(search_row)
 	_search_timer = Timer.new()
@@ -38,13 +42,18 @@ func _ready() -> void:
 	_search_timer.wait_time = 0.35
 	_search_timer.timeout.connect(_do_search)
 	add_child(_search_timer)
-	_search.text_changed.connect(func(_t): _search_timer.start())
-	_search.text_submitted.connect(func(_t): _do_search())
+	_search.text_changed.connect(func(_t):
+		_search_revision += 1
+		_search_timer.start())
+	_search.text_submitted.connect(func(_t):
+		_search_timer.stop()
+		_do_search())
 
-	var tabs := UI.hbox(8)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 7)
+	tabs.add_theme_constant_override("v_separation", 5)
 	for t in [["friends", L.t("my_friends")], ["incoming", L.t("requests")], ["outgoing", L.t("sent")]]:
-		var b := UI.button(t[1], "flat", 44)
-		b.theme_type_variation = "ChipButton"
+		var b := Chrome.button(t[1], "tab")
 		b.toggle_mode = true
 		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(func(): _set_mode(t[0]))
@@ -65,7 +74,7 @@ func _ready() -> void:
 	t.autostart = true
 	t.timeout.connect(func():
 		if _search.text.strip_edges() == "":
-			refresh())
+			refresh(false))
 	add_child(t)
 	_set_mode("friends")
 	refresh()
@@ -80,6 +89,8 @@ func _set_mode(mode: String) -> void:
 	for k in _tab_buttons:
 		_tab_buttons[k].button_pressed = k == mode
 	if _search.text.strip_edges() != "":
+		_search_revision += 1
+		_search_timer.stop()
 		_search.text = ""
 	_render()
 
@@ -87,16 +98,26 @@ func _set_mode(mode: String) -> void:
 var _loaded := false
 
 
-func refresh() -> void:
+func refresh(schedule_if_busy := true) -> void:
+	if _refresh_loading:
+		_refresh_again = _refresh_again or schedule_if_busy
+		return
+	_refresh_loading = true
 	var r := await Api.request("GET", "/api/friends")
+	_refresh_loading = false
 	if not is_inside_tree():
 		return
+	if _refresh_again:
+		_refresh_again = false
+		refresh.call_deferred(false)
 	if not r.ok:
 		if not _loaded:
 			_clear()
 			_list.add_child(Loading.error_block(r.message, refresh))
 		else:
 			UI.toast(r.message, "error")
+		return
+	if _loaded and _data == r.data:
 		return
 	_loaded = true
 	_data = r.data
@@ -109,13 +130,13 @@ func refresh() -> void:
 
 func _clear() -> void:
 	for c in _list.get_children():
+		_list.remove_child(c)
 		c.queue_free()
 
 
 func _empty(text: String) -> void:
-	var c := UI.card(26, Color(UI.CARD, 0.6), 20)
-	var l := UI.label(text, 18, UI.MUTED)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var c := Chrome.card(14, Chrome.RAIL)
+	var l := Chrome.prose(text)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	c.add_child(l)
 	_list.add_child(c)
@@ -142,6 +163,8 @@ func _render() -> void:
 
 
 func _do_search() -> void:
+	_search_revision += 1
+	var revision := _search_revision
 	var q := _search.text.strip_edges()
 	if q.length() < 2:
 		_render()
@@ -149,7 +172,7 @@ func _do_search() -> void:
 	_clear()
 	_list.add_child(Loading.block())
 	var r := await Api.request("GET", "/api/users/search?q=" + q.uri_encode())
-	if not is_inside_tree() or _search.text.strip_edges() != q:
+	if not is_inside_tree() or revision != _search_revision or _search.text.strip_edges() != q:
 		return
 	_clear()
 	if not r.ok:
@@ -172,60 +195,59 @@ static func status_text(u: Dictionary) -> Array:
 
 
 func _row(u: Dictionary, relation: String) -> Control:
-	var c := UI.card(14, UI.CARD, 20)
-	var row := UI.hbox(14)
+	var c := Chrome.card(9)
+	var row := UI.hbox(11)
 	c.add_child(row)
-	var badge := UI.avatar_badge(u, 54)
+	var badge := UI.avatar_badge(u, 43)
 	row.add_child(badge)
 	var col := UI.vbox(2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var name_row := UI.hbox(8)
-	name_row.add_child(UI.name_row(u, 20))
-	name_row.add_child(UI.label("@" + str(u.username), 16, UI.MUTED))
+	var name_row := UI.name_row(u, 17, Chrome.TEXT)
+	var name_label := UI.nickname_label(name_row)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.clip_text = true
+	name_label.tooltip_text = name_label.text
 	col.add_child(name_row)
 	var st := status_text(u)
-	var srow := UI.hbox(8)
-	srow.add_child(UI.dot(st[1], 9))
-	srow.add_child(UI.label(st[0], 16, st[1]))
-	col.add_child(srow)
+	var note := Chrome.prose("@" + str(u.username) + "  ·  " + str(st[0]), 14)
+	col.add_child(note)
 	row.add_child(col)
-
-	UI.on_tap(c, func(): _menu().show_profile(str(u.username)))
-
+	Chrome.tap(c, func(): _menu().show_profile(str(u.username)), str(u.display_name))
 	match relation:
 		"friends":
 			var playing: Variant = u.get("playing")
 			if playing is Dictionary:
-				var join := UI.button(L.t("join_friend"), "mint", 50)
+				var join := Chrome.button(L.t("join_friend"), "primary", 36)
 				join.pressed.connect(func(): _menu().play(str(playing.server_id), str(playing.get("game", "playground"))))
 				row.add_child(join)
-			var rm := UI.button(L.t("remove"), "ghost", 50)
+			var rm := Chrome.button(L.t("remove"), "surface", 36)
 			rm.pressed.connect(func(): _remove(u))
 			row.add_child(rm)
 		"incoming":
-			var ok := UI.button(L.t("accept"), "mint", 50)
+			var ok := Chrome.button(L.t("accept"), "primary", 36)
 			ok.pressed.connect(func(): _act("/api/friends/accept", u, L.t("now_friends_with", [u.display_name])))
 			row.add_child(ok)
-			var no := UI.button(L.t("decline"), "ghost", 50)
+			var no := Chrome.button(L.t("decline"), "surface", 36)
 			no.pressed.connect(func(): _act("/api/friends/remove", u, ""))
 			row.add_child(no)
 		"blocked":
-			var ub := UI.button(L.t("unblock"), "ghost", 50)
+			var ub := Chrome.button(L.t("unblock"), "surface", 36)
 			ub.pressed.connect(func(): _act("/api/blocks/remove", u, L.t("unblocked")))
 			row.add_child(ub)
 		"outgoing":
-			var cancel := UI.button(L.t("cancel_request"), "ghost", 50)
+			var cancel := Chrome.button(L.t("cancel_request"), "surface", 36)
 			cancel.pressed.connect(func(): _act("/api/friends/remove", u, L.t("request_cancelled")))
 			row.add_child(cancel)
 		_:
-			var add := UI.button(L.t("add"), "primary", 50)
+			var add := Chrome.button(L.t("add"), "primary", 36)
 			add.pressed.connect(func(): _act("/api/friends/request", u, L.t("request_sent")))
 			row.add_child(add)
 	return c
 
 
 func _remove(u: Dictionary) -> void:
-	var yes: bool = await UI.confirm(self, L.t("remove_friend_q"), L.t("remove_friend_body", [u.display_name]), L.t("remove"), true)
+	var yes: bool = await Chrome.confirm(self, L.t("remove_friend_q"), L.t("remove_friend_body", [u.display_name]), L.t("remove"), true)
 	if yes:
 		_act("/api/friends/remove", u, L.t("removed"))
 
